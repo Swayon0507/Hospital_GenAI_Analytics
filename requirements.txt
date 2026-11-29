@@ -1,0 +1,21 @@
+# Core pipeline
+pandas>=2.1
+SQLAlchemy>=2.0
+psycopg2-binary>=2.9
+requests>=2.31
+PyYAML>=6.0
+tabulate>=0.9          # markdown tables in reports
+python-dotenv>=1.0
+
+# GenAI assistant
+anthropic>=0.40        # default LLM provider
+openai>=1.40           # optional alternative provider
+sqlglot>=25.0          # SQL parsing for the read-only guardrail
+rank-bm25>=0.2.2       # offline keyword retriever (fallback)
+chromadb>=0.5          # vector store (default retriever)
+pypdf>=4.0             # reads the CMS data dictionary PDF for RAG
+streamlit>=1.38
+altair>=5.0
+
+# Tests
+pytest>=8.0

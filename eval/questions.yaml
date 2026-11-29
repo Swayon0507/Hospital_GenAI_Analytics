@@ -1,0 +1,321 @@
+# Assistant evaluation set: 40 questions with known answers.
+#
+# Data questions have gold SQL. The harness runs the gold SQL and compares
+# it with the result of the assistant's final successful query:
+#   scalar  - the gold value (first cell) appears among the assistant's result values
+#   set     - a gold key column has the same set of values as some assistant column
+#   ordered - same as set, and in the same order (top-k rankings)
+#   values  - every numeric value in the gold result appears in the assistant's result
+# key_columns lists which gold columns may be matched (e.g. ccn OR hospital_name).
+#
+# Definition questions are scored on the answer text: every keyword group must
+# appear ("a|b" means a or b), at least one [Sn] citation must be present and
+# valid, and the retrieved sources should include a gold source.
+
+questions:
+# ---------------------------------------------------------------- lookups and counts
+- id: q01
+  category: lookup
+  question: How many hospitals are listed in CMS Hospital General Information?
+  match: scalar
+  gold_sql: SELECT count(*) FROM dw.dim_hospital WHERE in_general_info
+
+- id: q02
+  category: lookup
+  question: How many hospitals in New York have a 5-star overall rating?
+  match: scalar
+  gold_sql: SELECT count(*) FROM dw.dim_hospital WHERE state_code = 'NY' AND overall_star_rating = 5
+
+- id: q03
+  category: lookup
+  question: How many Critical Access Hospitals are there in Texas?
+  match: scalar
+  gold_sql: SELECT count(*) FROM dw.dim_hospital WHERE state_code = 'TX' AND hospital_type = 'Critical Access Hospitals'
+
+- id: q04
+  category: aggregation
+  question: What is the national average excess readmission ratio for heart failure?
+  match: scalar
+  gold_sql: SELECT round(avg(excess_readmission_ratio), 4) FROM dw.fact_readmission WHERE condition_code = 'HF'
+
+- id: q05
+  category: lookup
+  question: How many hospitals have an excess readmission ratio above 1 for pneumonia?
+  match: scalar
+  gold_sql: SELECT count(*) FROM dw.fact_readmission WHERE condition_code = 'PN' AND excess_readmission_ratio > 1
+
+- id: q06
+  category: aggregation
+  question: What percentage of hospitals with a reported COPD ratio have excess COPD readmissions?
+  match: scalar
+  gold_sql: >
+    SELECT round(100.0 * count(*) FILTER (WHERE excess_readmission_ratio > 1) / count(excess_readmission_ratio), 1)
+    FROM dw.fact_readmission WHERE condition_code = 'COPD'
+
+- id: q07
+  category: aggregation
+  question: What is the median Medicare Spending Per Beneficiary ratio across hospitals?
+  match: scalar
+  gold_sql: SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY mspb_ratio) FROM dw.fact_spending WHERE mspb_ratio IS NOT NULL
+
+- id: q08
+  category: lookup
+  question: How many hospitals have a heart failure death rate worse than the national rate?
+  match: scalar
+  gold_sql: SELECT count(*) FROM dw.fact_outcome WHERE measure_id = 'MORT_30_HF' AND compared_to_national = 'Worse'
+
+- id: q09
+  category: aggregation
+  question: What is the average HCAHPS summary star rating of hospitals in California?
+  match: scalar
+  gold_sql: SELECT round(avg(hcahps_summary_star), 2) FROM bi.v_hospital_scorecard WHERE state_code = 'CA'
+
+- id: q10
+  category: lookup
+  question: How many hospitals in General Information do not have an overall star rating?
+  match: scalar
+  gold_sql: SELECT count(*) FROM dw.dim_hospital WHERE in_general_info AND overall_star_rating IS NULL
+
+# ---------------------------------------------------------------- rankings
+- id: q11
+  category: ranking
+  question: Which 5 states have the highest average heart-failure excess readmission ratio?
+  match: ordered
+  key_columns: [state_code, state_name]
+  gold_sql: >
+    SELECT h.state_code, s.state_name, round(avg(f.excess_readmission_ratio), 4) AS avg_err
+    FROM dw.fact_readmission f JOIN dw.dim_hospital h USING (hospital_key) JOIN dw.dim_state s USING (state_code)
+    WHERE f.condition_code = 'HF' AND f.excess_readmission_ratio IS NOT NULL
+    GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 5
+
+- id: q12
+  category: ranking
+  question: Which 5 hospitals have the highest heart attack excess readmission ratio?
+  match: set
+  key_columns: [ccn, hospital_name]
+  gold_sql: >
+    SELECT h.ccn, h.hospital_name, f.excess_readmission_ratio
+    FROM dw.fact_readmission f JOIN dw.dim_hospital h USING (hospital_key)
+    WHERE f.condition_code = 'AMI' AND f.excess_readmission_ratio IS NOT NULL
+    ORDER BY 3 DESC LIMIT 5
+
+- id: q13
+  category: ranking
+  question: Which 3 states have the lowest average Medicare spending per beneficiary ratio?
+  match: ordered
+  key_columns: [state_code, state_name]
+  gold_sql: >
+    SELECT h.state_code, s.state_name, round(avg(sp.mspb_ratio), 3)
+    FROM dw.fact_spending sp JOIN dw.dim_hospital h USING (hospital_key) JOIN dw.dim_state s USING (state_code)
+    WHERE sp.mspb_ratio IS NOT NULL GROUP BY 1, 2 ORDER BY 3 ASC LIMIT 3
+
+- id: q14
+  category: ranking
+  question: Which HRRP condition has the highest average excess readmission ratio nationally?
+  match: set
+  key_columns: [condition_code, condition_name]
+  gold_sql: >
+    SELECT condition_code, condition_name, avg_excess_readmission_ratio FROM bi.v_condition_summary
+    ORDER BY avg_excess_readmission_ratio DESC LIMIT 1
+
+- id: q15
+  category: ranking
+  question: Which Census region has the highest average hospital overall star rating?
+  match: set
+  key_columns: [region]
+  gold_sql: >
+    SELECT s.region, round(avg(h.overall_star_rating), 2) FROM dw.dim_hospital h JOIN dw.dim_state s USING (state_code)
+    WHERE h.overall_star_rating IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 1
+
+- id: q16
+  category: ranking
+  question: Which 5 states have the most hospitals in General Information?
+  match: set
+  key_columns: [state_code, state_name]
+  gold_sql: >
+    SELECT h.state_code, s.state_name, count(*) FROM dw.dim_hospital h JOIN dw.dim_state s USING (state_code)
+    WHERE h.in_general_info GROUP BY 1, 2 ORDER BY 3 DESC, 1 LIMIT 5
+
+- id: q17
+  category: ranking
+  question: Which 5 hospitals in Texas have the worst PSI 90 patient safety composite score?
+  match: set
+  key_columns: [ccn, hospital_name]
+  gold_sql: >
+    SELECT h.ccn, h.hospital_name, f.score FROM dw.fact_outcome f JOIN dw.dim_hospital h USING (hospital_key)
+    WHERE f.measure_id = 'PSI_90' AND h.state_code = 'TX' AND f.score IS NOT NULL
+    ORDER BY f.score DESC LIMIT 5
+
+- id: q18
+  category: ranking
+  question: Which ownership group has the highest average Medicare spending per beneficiary ratio?
+  match: set
+  key_columns: [ownership_group]
+  gold_sql: >
+    SELECT h.ownership_group, round(avg(sp.mspb_ratio), 3) FROM dw.fact_spending sp JOIN dw.dim_hospital h USING (hospital_key)
+    WHERE sp.mspb_ratio IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 1
+
+# ---------------------------------------------------------------- comparisons and filters
+- id: q19
+  category: comparison
+  question: What is the average Medicare spending per beneficiary ratio for for-profit hospitals compared with non-profit hospitals?
+  match: values
+  gold_sql: >
+    SELECT h.ownership_group, round(avg(sp.mspb_ratio), 3) FROM dw.fact_spending sp JOIN dw.dim_hospital h USING (hospital_key)
+    WHERE h.ownership_group IN ('For-profit', 'Non-profit') AND sp.mspb_ratio IS NOT NULL GROUP BY 1 ORDER BY 1
+
+- id: q20
+  category: comparison
+  question: What is the average overall star rating for each hospital type?
+  match: values
+  gold_sql: >
+    SELECT hospital_type, round(avg(overall_star_rating), 2) FROM dw.dim_hospital
+    WHERE overall_star_rating IS NOT NULL GROUP BY 1 ORDER BY 1
+
+- id: q21
+  category: comparison
+  question: How many hospitals have excess readmissions in every HRRP condition they reported?
+  match: scalar
+  gold_sql: >
+    SELECT count(*) FROM bi.v_hospital_scorecard
+    WHERE readmission_conditions_reported > 0 AND readmission_conditions_excess = readmission_conditions_reported
+
+- id: q22
+  category: comparison
+  question: What percentage of 5-star hospitals have at least one condition with excess readmissions?
+  match: scalar
+  gold_sql: >
+    SELECT round(100.0 * count(*) FILTER (WHERE readmission_conditions_excess > 0) / count(*), 1)
+    FROM bi.v_hospital_scorecard WHERE overall_star_rating = 5 AND readmission_conditions_reported > 0
+
+- id: q23
+  category: comparison
+  question: Compare the average heart failure excess readmission ratio of 1-star and 5-star hospitals.
+  match: values
+  gold_sql: >
+    SELECT h.overall_star_rating, round(avg(f.excess_readmission_ratio), 4) FROM dw.fact_readmission f
+    JOIN dw.dim_hospital h USING (hospital_key)
+    WHERE f.condition_code = 'HF' AND h.overall_star_rating IN (1, 5) GROUP BY 1 ORDER BY 1
+
+- id: q24
+  category: comparison
+  question: How many hospitals have both a 5-star HCAHPS summary rating and a 5-star overall rating?
+  match: scalar
+  gold_sql: SELECT count(*) FROM bi.v_hospital_scorecard WHERE hcahps_summary_star = 5 AND overall_star_rating = 5
+
+# ---------------------------------------------------------------- across fact tables
+- id: q25
+  category: multi_fact
+  question: Among hospitals with a Medicare spending ratio above 1.10, what is the average heart failure excess readmission ratio?
+  match: scalar
+  gold_sql: >
+    SELECT round(avg(f.excess_readmission_ratio), 4) FROM dw.fact_readmission f
+    JOIN dw.fact_spending sp USING (hospital_key)
+    WHERE f.condition_code = 'HF' AND sp.mspb_ratio > 1.10
+
+- id: q26
+  category: multi_fact
+  question: How many hospitals have at least one 30-day mortality measure worse than the national rate?
+  match: scalar
+  gold_sql: >
+    SELECT count(DISTINCT hospital_key) FROM dw.fact_outcome
+    WHERE measure_id LIKE 'MORT%' AND compared_to_national = 'Worse'
+
+- id: q27
+  category: multi_fact
+  question: What is the average PSI 90 score for 1-star versus 5-star hospitals?
+  match: values
+  gold_sql: >
+    SELECT h.overall_star_rating, round(avg(f.score), 3) FROM dw.fact_outcome f JOIN dw.dim_hospital h USING (hospital_key)
+    WHERE f.measure_id = 'PSI_90' AND h.overall_star_rating IN (1, 5) GROUP BY 1 ORDER BY 1
+
+- id: q28
+  category: multi_fact
+  question: For hospitals that report a CABG excess readmission ratio, what is their average CABG 30-day death rate?
+  match: scalar
+  gold_sql: >
+    SELECT round(avg(o.score), 2) FROM dw.fact_outcome o JOIN dw.fact_readmission r USING (hospital_key)
+    WHERE o.measure_id = 'MORT_30_CABG' AND r.condition_code = 'CABG' AND r.excess_readmission_ratio IS NOT NULL
+
+- id: q29
+  category: multi_fact
+  question: What is the correlation between hospitals' HCAHPS summary star rating and their average excess readmission ratio?
+  match: scalar
+  gold_sql: >
+    SELECT round(corr(hcahps_summary_star, avg_excess_readmission_ratio)::numeric, 3) FROM bi.v_hospital_scorecard
+
+- id: q30
+  category: multi_fact
+  question: Which 5 hospitals had the most total readmissions across all HRRP conditions?
+  match: set
+  key_columns: [ccn, hospital_name]
+  gold_sql: >
+    SELECT h.ccn, h.hospital_name, sum(f.number_of_readmissions) AS total
+    FROM dw.fact_readmission f JOIN dw.dim_hospital h USING (hospital_key)
+    GROUP BY 1, 2 HAVING sum(f.number_of_readmissions) IS NOT NULL ORDER BY 3 DESC LIMIT 5
+
+- id: q31
+  category: aggregation
+  question: How many heart failure discharges were reported in total by hospitals in Ohio?
+  match: scalar
+  gold_sql: >
+    SELECT sum(f.number_of_discharges) FROM dw.fact_readmission f JOIN dw.dim_hospital h USING (hospital_key)
+    WHERE f.condition_code = 'HF' AND h.state_code = 'OH'
+
+- id: q32
+  category: aggregation
+  question: By Census region, what is the average percent of patients who would definitely recommend the hospital?
+  match: values
+  gold_sql: >
+    SELECT region, round(avg(pct_definitely_recommend), 1) FROM bi.v_hospital_scorecard
+    WHERE pct_definitely_recommend IS NOT NULL GROUP BY 1 ORDER BY 1
+
+# ---------------------------------------------------------------- definitions (RAG)
+- id: q33
+  category: definition
+  question: What does an excess readmission ratio above 1 mean?
+  keywords: ["predicted", "expected", "more readmissions|excess readmissions|higher than expected"]
+  gold_sources: [hrrp_readmissions.md#excess-readmission-ratio-err]
+
+- id: q34
+  category: definition
+  question: What is the maximum payment reduction a hospital can receive under HRRP?
+  keywords: ["3 percent|3%|three percent"]
+  gold_sources: [hrrp_readmissions.md#payment-reduction]
+
+- id: q35
+  category: definition
+  question: Which conditions and procedures are included in the Hospital Readmissions Reduction Program?
+  keywords: ["heart attack|myocardial", "heart failure", "pneumonia", "COPD|pulmonary", "hip", "CABG|bypass"]
+  gold_sources: [hrrp_readmissions.md#conditions-and-procedures-covered]
+
+- id: q36
+  category: definition
+  question: How is the Medicare Spending Per Beneficiary measure calculated?
+  keywords: ["median", "3 days|three days", "30 days"]
+  gold_sources: [mspb_spending.md#how-the-score-is-calculated, mspb_spending.md#what-mspb-measures]
+
+- id: q37
+  category: definition
+  question: What is PSI 90?
+  keywords: ["composite", "safety"]
+  gold_sources: [complications_and_deaths.md#psi-90-composite]
+
+- id: q38
+  category: definition
+  question: How many completed surveys does a hospital need to receive HCAHPS star ratings?
+  keywords: ["100"]
+  gold_sources: [hcahps_patient_experience.md#star-ratings]
+
+- id: q39
+  category: definition
+  question: Why do some hospitals show "Too Few to Report" or N/A instead of a readmission number?
+  keywords: ["too few|small|fewer", "25|cases|discharges"]
+  gold_sources: [hrrp_readmissions.md#minimum-volume-and-suppressed-values,
+                 overall_star_rating_and_data_conventions.md#suppressed-and-unavailable-values]
+
+- id: q40
+  category: definition
+  question: What does the CMS overall hospital star rating summarize?
+  keywords: ["mortality", "safety", "readmission", "patient experience", "timely"]
+  gold_sources: [overall_star_rating_and_data_conventions.md#overall-hospital-quality-star-rating]

@@ -1,0 +1,39 @@
+# CMS Provider Data Catalog datasets used by the warehouse.
+# The downloader resolves each dataset ID to its current CSV through the
+# CMS metastore API, so file URLs that change every refresh do not break it.
+#   https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/<id>
+
+metastore_url: "https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/{id}"
+
+datasets:
+  general_info:
+    id: xubh-q36u
+    title: Hospital General Information
+    file: Hospital_General_Information.csv
+    grain: one row per hospital
+  hrrp:
+    id: 9n3s-kdb3
+    title: Hospital Readmissions Reduction Program (FY 2026)
+    file: FY_2026_Hospital_Readmissions_Reduction_Program_Hospital.csv
+    grain: one row per hospital x HRRP condition
+  complications_deaths:
+    id: ynj2-r877
+    title: Complications and Deaths - Hospital
+    file: Complications_and_Deaths-Hospital.csv
+    grain: one row per hospital x measure
+  hcahps:
+    id: dgck-syfz
+    title: Patient survey (HCAHPS) - Hospital
+    file: HCAHPS-Hospital.csv
+    grain: one row per hospital x HCAHPS measure
+  mspb:
+    id: rrqw-56er
+    title: Medicare Spending Per Beneficiary - Hospital
+    file: Medicare_Hospital_Spending_Per_Patient-Hospital.csv
+    grain: one row per hospital x measure (MSPB-1)
+
+# Reference documents ingested into the RAG index (downloaded to data/docs/).
+documents:
+  - name: CMS Hospital Data Dictionary
+    url: "https://data.cms.gov/provider-data/sites/default/files/data_dictionaries/hospital/HOSPITAL_Data_Dictionary.pdf"
+    file: HOSPITAL_Data_Dictionary.pdf

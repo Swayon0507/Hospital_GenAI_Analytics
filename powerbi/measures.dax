@@ -1,0 +1,94 @@
+// DAX measures for the Hospital Performance dashboard.
+// Create a table called _Measures (Home > Enter data > one empty column), then add each
+// measure below with Modeling > New measure. Table names assume you renamed the imported
+// tables to drop the "dw " prefix (dim_hospital, fact_readmission, ...). See BUILD_GUIDE.md.
+
+// ---------------------------------------------------------------- counts
+Hospitals = DISTINCTCOUNT ( dim_hospital[hospital_key] )
+
+Rated Hospitals = CALCULATE ( [Hospitals], NOT ISBLANK ( dim_hospital[overall_star_rating] ) )
+
+// ---------------------------------------------------------------- readmissions (HRRP)
+Avg Excess Readmission Ratio = AVERAGE ( fact_readmission[excess_readmission_ratio] )
+
+Conditions Reported = COUNT ( fact_readmission[excess_readmission_ratio] )
+
+Conditions in Excess =
+CALCULATE ( COUNTROWS ( fact_readmission ), fact_readmission[is_excess] = TRUE () )
+
+% Conditions in Excess = DIVIDE ( [Conditions in Excess], [Conditions Reported] )
+
+Hospitals with Any Excess =
+CALCULATE ( DISTINCTCOUNT ( fact_readmission[hospital_key] ), fact_readmission[is_excess] = TRUE () )
+
+% Hospitals with Any Excess =
+DIVIDE ( [Hospitals with Any Excess], CALCULATE ( DISTINCTCOUNT ( fact_readmission[hospital_key] ),
+    NOT ISBLANK ( fact_readmission[excess_readmission_ratio] ) ) )
+
+ERR vs National =
+[Avg Excess Readmission Ratio]
+    - CALCULATE ( [Avg Excess Readmission Ratio], REMOVEFILTERS ( dim_hospital ), REMOVEFILTERS ( dim_state ) )
+
+State Rank by ERR =
+IF ( HASONEVALUE ( dim_state[state_name] ),
+    RANKX ( ALLSELECTED ( dim_state[state_name] ), [Avg Excess Readmission Ratio], , DESC, DENSE ) )
+
+Worst Condition =
+VAR t = ADDCOLUMNS ( VALUES ( dim_condition[condition_name] ), "@err", [Avg Excess Readmission Ratio] )
+VAR top1 = TOPN ( 1, FILTER ( t, NOT ISBLANK ( [@err] ) ), [@err], DESC )
+RETURN MAXX ( top1, dim_condition[condition_name] )
+
+Total Readmissions = SUM ( fact_readmission[number_of_readmissions] )
+
+Total Discharges = SUM ( fact_readmission[number_of_discharges] )
+
+// ---------------------------------------------------------------- quality ratings
+Avg Overall Star Rating = AVERAGE ( dim_hospital[overall_star_rating] )
+
+Avg HCAHPS Summary Star =
+CALCULATE ( AVERAGE ( fact_patient_experience[star_rating] ), fact_patient_experience[measure_id] = "H_STAR_RATING" )
+
+% Definitely Recommend =
+DIVIDE ( CALCULATE ( AVERAGE ( fact_patient_experience[answer_percent] ),
+    fact_patient_experience[measure_id] = "H_RECMND_DY" ), 100 )
+
+% Rated 9 or 10 =
+DIVIDE ( CALCULATE ( AVERAGE ( fact_patient_experience[answer_percent] ),
+    fact_patient_experience[measure_id] = "H_HSP_RATING_9_10" ), 100 )
+
+// ---------------------------------------------------------------- mortality and safety
+Mortality Measures Worse =
+CALCULATE ( COUNTROWS ( fact_outcome ), dim_measure[measure_family] = "MORTALITY",
+    fact_outcome[compared_to_national] = "Worse" )
+
+Hospitals with Worse Mortality =
+CALCULATE ( DISTINCTCOUNT ( fact_outcome[hospital_key] ), dim_measure[measure_family] = "MORTALITY",
+    fact_outcome[compared_to_national] = "Worse" )
+
+Avg 30-day Death Rate % =
+DIVIDE ( CALCULATE ( AVERAGE ( fact_outcome[score] ), dim_measure[measure_family] = "MORTALITY" ), 100 )
+
+Avg PSI 90 = CALCULATE ( AVERAGE ( fact_outcome[score] ), fact_outcome[measure_id] = "PSI_90" )
+
+// ---------------------------------------------------------------- spending
+Avg MSPB Ratio = AVERAGE ( fact_spending[mspb_ratio] )
+
+Hospitals Above National Spending =
+CALCULATE ( DISTINCTCOUNT ( fact_spending[hospital_key] ), fact_spending[mspb_ratio] > 1 )
+
+// ---------------------------------------------------------------- labels and formatting helpers
+HRRP Risk Flag =
+IF ( HASONEVALUE ( dim_hospital[hospital_key] ),
+    IF ( [Conditions in Excess] > 0, "Excess readmissions in " & [Conditions in Excess] & " condition(s)",
+        "No conditions in excess" ) )
+
+ERR Color =
+SWITCH ( TRUE (),
+    ISBLANK ( [Avg Excess Readmission Ratio] ), "#BDBDBD",
+    [Avg Excess Readmission Ratio] > 1.02, "#C0392B",
+    [Avg Excess Readmission Ratio] > 1.00, "#E67E22",
+    "#2E86AB" )
+
+Selected Context =
+"Showing " & FORMAT ( [Hospitals], "#,0" ) & " hospitals"
+    & IF ( ISFILTERED ( dim_state[state_name] ), " in " & CONCATENATEX ( VALUES ( dim_state[state_name] ), dim_state[state_name], ", " ) )

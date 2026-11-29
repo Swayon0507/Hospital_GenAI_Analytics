@@ -1,0 +1,14 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Downloaded data (re-create with `python -m hpa.download`)
+data/raw/*.csv
+data/raw/manifest.json
+data/chroma/
+# data/docs/*.pdf is small and needed by the Docker image, so it is committed
+
+# Evaluation runs: commit the final ones you report on with `git add -f`
+eval/results/
