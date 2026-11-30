@@ -87,7 +87,10 @@ def render_answer(msg: dict) -> None:
 
 for m in st.session_state.messages:
     with st.chat_message(m["role"]):
-        render_answer(m) if m["role"] == "assistant" else st.markdown(m["content"])
+        if m["role"] == "assistant":
+            render_answer(m)
+        else:
+            st.markdown(m["content"])
 
 prompt = st.chat_input("Ask a question about hospital performance") or st.session_state.pop("pending", None)
 if prompt:
