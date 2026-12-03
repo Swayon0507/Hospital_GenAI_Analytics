@@ -25,6 +25,7 @@ from .sql_guard import SQLGuardError, validate
 
 MAX_STEPS = 8
 ROWS_TO_MODEL = 50
+PRE_RETRIEVE_K = 3
 
 SYSTEM_PROMPT = """You are a hospital performance analyst. You answer questions from hospital \
 administrators about US hospitals using a PostgreSQL warehouse built from public CMS data \
@@ -143,11 +144,29 @@ class Assistant:
             out.append({"source_id": sid, "title": c.title, "section": c.section, "text": c.text})
         return json.dumps(out) if out else json.dumps({"result": "No matching documentation found."})
 
+    def with_context(self, question: str, answer: Answer) -> str:
+        """Always retrieve documentation for the question and attach it (PRE_RETRIEVE=1, the default).
+
+        Small models often skip an optional search tool and answer definitions from memory,
+        which leaves nothing to cite. Retrieving up front makes grounding independent of
+        whether the model decides to search; the search tool stays available for follow-ups.
+        """
+        if config.env("PRE_RETRIEVE", "1") != "1":
+            return question
+        self.search_docs(question, answer)
+        if not answer.sources:
+            return question
+        passages = "\n".join(f"[{sid}] {c.title} - {c.section}: {c.text[:700]}"
+                             for sid, c in list(answer.sources.items())[:PRE_RETRIEVE_K])
+        return (f"{question}\n\n---\nCMS documentation retrieved for this question. If your answer defines or "
+                f"explains a measure, base it on these passages and cite them as [S1], [S2]. Ignore them if the "
+                f"question only needs data.\n{passages}")
+
     # ---------------------------------------------------------------- loop
     def ask(self, question: str, history: list[dict] | None = None) -> Answer:
         t0 = time.time()
         ans = Answer(question=question, provider=getattr(self.provider, "name", "?"))
-        state = self.provider.start(question, history)
+        state = self.provider.start(self.with_context(question, ans), history)
         try:
             for step in range(1, MAX_STEPS + 1):
                 ans.steps = step

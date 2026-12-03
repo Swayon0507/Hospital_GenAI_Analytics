@@ -96,7 +96,7 @@ def compare(gold: pd.DataFrame, pred: pd.DataFrame | None, match: str, key_colum
 
     if match == "values":
         pnums = all_numbers(pred)
-        gnums = [n for n in (_num(v) for v in gold.select_dtypes(exclude="object").to_numpy().ravel()) if n is not None]
+        gnums = [n for n in (_num(v) for v in gold.select_dtypes(include="number").to_numpy().ravel()) if n is not None]
         # ignore small integer grouping keys such as star rating 1 / 5
         gnums = [n for n in gnums if not (float(n).is_integer() and abs(n) <= 5)] or gnums
         missing = [g for g in gnums if not any(close(p, g) for p in pnums)]
@@ -144,7 +144,7 @@ def oracle_provider(questions: list[dict]):
     by_q = {q["question"]: q for q in questions}
 
     def script(question):
-        q = by_q[question]
+        q = by_q.get(question) or by_q[question.split("\n\n---\n")[0]]  # strip attached documentation
         if q.get("gold_sql"):
             return [[("run_sql", {"query": q["gold_sql"]})], "Here is the result from the warehouse."]
         return [[("search_cms_docs", {"query": question})], "__QUOTE_TOP_SOURCE__"]
@@ -191,6 +191,7 @@ class QResult:
     gold_sql: str | None
     queries_run: int
     query_errors: int
+    failed_queries: list[str] = field(default_factory=list)
     citations: list[str] = field(default_factory=list)
     citations_valid: bool = True
     ungrounded_numbers: list[str] = field(default_factory=list)
@@ -221,6 +222,7 @@ def evaluate(assistant, questions: list[dict], use_judge: bool = False, judge_pr
             id=q["id"], category=q["category"], question=q["question"], correct=False, detail="",
             answer=ans.text, assistant_sql=ans.last_sql, gold_sql=q.get("gold_sql"),
             queries_run=len(ans.queries), query_errors=sum(1 for r in ans.queries if not r.ok),
+            failed_queries=[f"{r.error}\n{r.sql}" for r in ans.queries if not r.ok],
             citations=cited, citations_valid=valid,
             ungrounded_numbers=ungrounded_numbers(ans.text, q["question"], dfs, passages),
             seconds=ans.seconds, error=ans.error,
@@ -294,7 +296,12 @@ def write_outputs(results: list[QResult], provider_name: str, run_dir=None) -> s
     for _, r in fails.iterrows():
         lines += [f"### {r.id} — {r.question}", f"- Category: {r.category}", f"- Why it failed: {r.detail}"]
         if r.assistant_sql:
-            lines += ["- Assistant SQL:", "```sql", str(r.assistant_sql), "```"]
+            lines += ["- Assistant SQL (last successful):", "```sql", str(r.assistant_sql), "```"]
+        if r.queries_run == 0:
+            lines += ["- The assistant ran no SQL query."]
+        for fq in list(r.failed_queries)[:3]:
+            err, _, sql = str(fq).partition("\n")
+            lines += [f"- Failed query: {err}", "```sql", sql, "```"]
         if isinstance(r.gold_sql, str):
             lines += ["- Gold SQL:", "```sql", r.gold_sql.strip(), "```"]
         lines += [f"- Answer: {str(r.answer)[:600]}", "- Diagnosis and fix: _fill in_", ""]
