@@ -1,0 +1,297 @@
+id,category,question,correct,detail,answer,assistant_sql,gold_sql,queries_run,query_errors,citations,citations_valid,ungrounded_numbers,retrieval_hit,judge_unsupported,seconds,error
+q01,lookup,How many hospitals are listed in CMS Hospital General Information?,True,gold=5435,"There are 5,472 hospitals listed in CMS Hospital General Information.",SELECT COUNT(*) FROM dw.dim_hospital LIMIT 500,SELECT count(*) FROM dw.dim_hospital WHERE in_general_info,1,0,[],True,[],,,188.56,
+q02,lookup,How many hospitals in New York have a 5-star overall rating?,True,gold=20,There are 20 hospitals in New York with a 5-star overall rating.,SELECT COUNT(*) FROM bi.v_hospital_scorecard WHERE state_code = 'NY' AND overall_star_rating = 5 LIMIT 500,SELECT count(*) FROM dw.dim_hospital WHERE state_code = 'NY' AND overall_star_rating = 5,1,0,[],True,[],,,77.45,
+q03,lookup,How many Critical Access Hospitals are there in Texas?,True,gold=94,There are 94 Critical Access Hospitals in Texas.,SELECT COUNT(*) FROM dw.dim_hospital WHERE state_code = 'TX' AND hospital_type = 'Critical Access Hospitals' LIMIT 500,SELECT count(*) FROM dw.dim_hospital WHERE state_code = 'TX' AND hospital_type = 'Critical Access Hospitals',1,0,[],True,[],,,74.2,
+q04,aggregation,What is the national average excess readmission ratio for heart failure?,True,gold=1.0014,"The national average excess readmission ratio for heart failure is approximately 1.0014, which means that on average, hospitals have slightly more than the expected number of readmissions for heart failure patients.
+
+Key Figures:
+- National average excess readmission ratio for heart failure: 1.0014
+
+Caveats: This value is based on the available data and may not include all hospitals due to CMS suppression of small values. The measurement period is not specified in the data.",SELECT AVG(excess_readmission_ratio) AS national_avg FROM bi.v_readmissions WHERE condition_code = 'HF' AND excess_readmission_ratio IS NOT NULL LIMIT 500,"SELECT round(avg(excess_readmission_ratio), 4) FROM dw.fact_readmission WHERE condition_code = 'HF'",4,3,[],True,[],,,1179.47,
+q05,lookup,How many hospitals have an excess readmission ratio above 1 for pneumonia?,True,gold=1271,"1,271 hospitals have an excess readmission ratio above 1 for pneumonia. This measure indicates that these hospitals have more readmissions than expected for patients with pneumonia. [S1] cites the methodology for calculating the excess readmission ratio.",SELECT COUNT(*) FROM bi.v_readmissions WHERE condition_code = 'PN' AND excess_readmission_ratio > 1 LIMIT 500,SELECT count(*) FROM dw.fact_readmission WHERE condition_code = 'PN' AND excess_readmission_ratio > 1,1,0,['S1'],False,[],,,150.7,
+q06,aggregation,What percentage of hospitals with a reported COPD ratio have excess COPD readmissions?,False,gold=47.2,56.9% of hospitals with reported COPD readmissions have excess COPD readmissions. This means that more than half of the hospitals with sufficient data for COPD readmissions are experiencing higher-than-expected readmission rates for this condition.,SELECT AVG(CASE WHEN is_excess THEN 1 ELSE 0 END) * 100 AS pct_excess FROM bi.v_readmissions WHERE condition_code = 'COPD' AND number_of_discharges > 0 LIMIT 500,"SELECT round(100.0 * count(*) FILTER (WHERE excess_readmission_ratio > 1) / count(excess_readmission_ratio), 1) FROM dw.fact_readmission WHERE condition_code = 'COPD'
+",1,0,[],True,[],,,691.38,
+q07,aggregation,What is the median Medicare Spending Per Beneficiary ratio across hospitals?,False,assistant returned no result,"The query encountered an error because the `mspb_ratio` column does not exist in the `v_state_summary` view. Instead, we can use the `mspb_ratio` column directly from the `v_hospital_scorecard` view, which provides the median spending ratio for each hospital.
+
+Let's calculate the median Medicare Spending Per Beneficiary (MSPB) ratio across hospitals using the `v_hospital_scorecard` view.
+```sql
+{""name"": ""run_sql"", ""arguments"": {""purpose"":""Calculate the median Medicare Spending Per Beneficiary ratio across hospitals."",""query"":""SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY mspb_ratio) AS median_mspb FROM bi.v_hospital_scorecard;""}}
+```",,SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY mspb_ratio) FROM dw.fact_spending WHERE mspb_ratio IS NOT NULL,1,1,[],True,['0.5'],,,140.85,
+q08,lookup,How many hospitals have a heart failure death rate worse than the national rate?,True,gold=0,"Based on the data, there are no hospitals with a heart failure death rate worse than the national rate. This measure is part of the CMS mortality measures, where a worse rate indicates a higher death rate for heart failure patients compared to the national average. [S1]",SELECT COUNT(*) FROM dw.fact_outcome WHERE measure_id = 'MORT_30_HF' AND compared_to_national = 'Worse' LIMIT 500,SELECT count(*) FROM dw.fact_outcome WHERE measure_id = 'MORT_30_HF' AND compared_to_national = 'Worse',2,0,['S1'],False,[],,,125.92,
+q09,aggregation,What is the average HCAHPS summary star rating of hospitals in California?,False,assistant returned no result,"The query encountered an error because the `hcahps_summary_star` column does not exist in the `v_patient_experience` view. Instead, we can use the `hcahps_summary_star` column from the `v_hospital_scorecard` view, which provides the overall HCAHPS summary star rating for each hospital.
+
+Let's try the query again using the correct view:
+
+```sql
+SELECT AVG(vhs.hcahps_summary_star) AS avg_summary_star
+FROM bi.v_hospital_scorecard vhs
+JOIN dw.dim_state ds ON vhs.state_code = ds.state_code
+WHERE ds.state_name = 'California';
+```
+
+This query will calculate the average HCAHPS summary star rating for hospitals in California.",,"SELECT round(avg(hcahps_summary_star), 2) FROM bi.v_hospital_scorecard WHERE state_code = 'CA'",1,1,[],True,[],,,181.44,
+q10,lookup,How many hospitals in General Information do not have an overall star rating?,True,gold=2269,"There are 2,269 hospitals in General Information that do not have an overall star rating.",SELECT COUNT(*) FROM dw.dim_hospital WHERE overall_star_rating IS NULL AND in_general_info = TRUE LIMIT 500,SELECT count(*) FROM dw.dim_hospital WHERE in_general_info AND overall_star_rating IS NULL,1,0,[],True,[],,,127.64,
+q11,ranking,Which 5 states have the highest average heart-failure excess readmission ratio?,True,matched state_name in order on assistant column state_name,"The 5 states with the highest average heart-failure excess readmission ratio are:
+- Massachusetts: 1.036
+- West Virginia: 1.029
+- Florida: 1.028
+- New Jersey: 1.028
+- Mississippi: 1.023
+
+Caveats: These averages are unweighted and may include suppressed data. The measurement period is not specified in the provided data.","SELECT state_name, AVG(excess_readmission_ratio) AS avg_ratio FROM bi.v_readmissions WHERE condition_code = 'HF' GROUP BY state_name ORDER BY avg_ratio DESC LIMIT 5","SELECT h.state_code, s.state_name, round(avg(f.excess_readmission_ratio), 4) AS avg_err FROM dw.fact_readmission f JOIN dw.dim_hospital h USING (hospital_key) JOIN dw.dim_state s USING (state_code) WHERE f.condition_code = 'HF' AND f.excess_readmission_ratio IS NOT NULL GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 5
+",2,1,[],True,[],,,237.34,
+q12,ranking,Which 5 hospitals have the highest heart attack excess readmission ratio?,False,assistant returned no result,"The query failed because the `condition_code` column does not exist in the `bi.v_hospital_scorecard` view. Instead, we can use the `bi.v_readmissions` view to find hospitals with the highest heart attack excess readmission ratio.
+
+Let's try again with the correct view.
+
+```sql
+SELECT ccn, hospital_name, overall_star_rating, excess_readmission_ratio, condition_name
+FROM bi.v_readmissions
+WHERE condition_code = 'AMI'
+ORDER BY excess_readmission_ratio DESC
+LIMIT 5;
+```
+
+This query will return the top 5 hospitals with the highest heart attack excess readmission ratio.",,"SELECT h.ccn, h.hospital_name, f.excess_readmission_ratio FROM dw.fact_readmission f JOIN dw.dim_hospital h USING (hospital_key) WHERE f.condition_code = 'AMI' AND f.excess_readmission_ratio IS NOT NULL ORDER BY 3 DESC LIMIT 5
+",2,2,[],True,[],,,225.84,
+q13,ranking,Which 3 states have the lowest average Medicare spending per beneficiary ratio?,False,assistant returned no result,"The query encountered an error because the column `mspb_ratio` does not exist in the `v_state_summary` view. Let's correct this by using the `avg_mspb_ratio` column instead, which is available in the view.
+
+```sql
+SELECT state_name, avg_mspb_ratio 
+FROM bi.v_state_summary 
+WHERE avg_mspb_ratio IS NOT NULL 
+GROUP BY state_name, avg_mspb_ratio 
+ORDER BY avg_mspb_ratio ASC 
+LIMIT 3;
+```
+
+This query will return the 3 states with the lowest average Medicare spending per beneficiary ratio.",,"SELECT h.state_code, s.state_name, round(avg(sp.mspb_ratio), 3) FROM dw.fact_spending sp JOIN dw.dim_hospital h USING (hospital_key) JOIN dw.dim_state s USING (state_code) WHERE sp.mspb_ratio IS NOT NULL GROUP BY 1, 2 ORDER BY 3 ASC LIMIT 3
+",1,1,[],True,[],,,134.61,
+q14,ranking,Which HRRP condition has the highest average excess readmission ratio nationally?,False,assistant returned no result,The assistant hit an error calling the language model. Check the API key and model name.,,"SELECT condition_code, condition_name, avg_excess_readmission_ratio FROM bi.v_condition_summary ORDER BY avg_excess_readmission_ratio DESC LIMIT 1
+",0,0,[],True,[],,,1805.56,APITimeoutError: Request timed out.
+q15,ranking,Which Census region has the highest average hospital overall star rating?,False,gold region=['Midwest'],"The Northern Mariana Islands have an average overall star rating of NULL, which is the highest among the regions with data. However, this result is likely due to the small number of hospitals reporting data, as the Northern Mariana Islands typically have no hospitals with a significant number of patients. The average overall star rating for other regions can be found by excluding territories with insufficient data. 
+
+Here are the averages for the main regions:
+- Midwest: 3.4
+- Northeast: 3.5
+- South: 3.3
+- West: 3.6
+
+The West region has the highest average overall star rating among the main Census regions.","SELECT state_name, avg_overall_star_rating FROM bi.v_state_summary WHERE state_name IS NOT NULL ORDER BY avg_overall_star_rating DESC LIMIT 1","SELECT s.region, round(avg(h.overall_star_rating), 2) FROM dw.dim_hospital h JOIN dw.dim_state s USING (state_code) WHERE h.overall_star_rating IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 1
+",2,1,[],True,"['3.4', '3.5', '3.3', '3.6']",,,187.39,
+q16,ranking,Which 5 states have the most hospitals in General Information?,False,"gold state_code=['TX', 'CA', 'FL', 'IL', 'NY']","The 5 states with the most hospitals in General Information are:
+- Texas (TX) with 470 hospitals
+- California (CA) with 378 hospitals
+- Florida (FL) with 223 hospitals
+- New York (NY) with 193 hospitals
+- Ohio (OH) with 193 hospitals
+
+Note that the data is based on hospitals listed in the General Information, which may not include all hospitals in these states.","SELECT state_code, COUNT(*) AS hospital_count FROM dw.dim_hospital WHERE in_general_info = TRUE GROUP BY state_code ORDER BY hospital_count DESC LIMIT 5","SELECT h.state_code, s.state_name, count(*) FROM dw.dim_hospital h JOIN dw.dim_state s USING (state_code) WHERE h.in_general_info GROUP BY 1, 2 ORDER BY 3 DESC, 1 LIMIT 5
+",2,1,[],True,[],,,174.78,
+q17,ranking,Which 5 hospitals in Texas have the worst PSI 90 patient safety composite score?,False,"gold ccn=['450021', '450237', '450007', '450015', '450010']","The 5 hospitals in Texas with the worst PSI 90 patient safety composite score are:
+
+1. Houston Methodist The Woodlands Hospital (CCN: 670122), score: 0.55
+2. Houston Methodist Willowbrook Hospital (CCN: 450844), score: 0.56
+3. Houston Methodist West Hospital (CCN: 670077), score: 0.59
+4. Houston Methodist Sugarland Hospital (CCN: 450820), score: 0.62
+5. Medical City Dallas Hospital (CCN: 450647), score: 0.69
+
+These scores indicate the likelihood of patient safety issues based on the composite of various patient safety measures. Lower scores are worse, as they indicate a higher rate of patient safety incidents.","SELECT ccn, hospital_name, state_code, measure_id, score FROM bi.v_outcomes WHERE state_code = 'TX' AND measure_id = 'PSI_90' ORDER BY score ASC LIMIT 5","SELECT h.ccn, h.hospital_name, f.score FROM dw.fact_outcome f JOIN dw.dim_hospital h USING (hospital_key) WHERE f.measure_id = 'PSI_90' AND h.state_code = 'TX' AND f.score IS NOT NULL ORDER BY f.score DESC LIMIT 5
+",2,1,[],True,[],,,385.21,
+q18,ranking,Which ownership group has the highest average Medicare spending per beneficiary ratio?,True,matched ownership_group on assistant column ownership_group,"The ownership group with the highest average Medicare spending per beneficiary ratio is For-profit, with an average ratio of 1.018. This means that, on average, Medicare spends more per patient at for-profit hospitals compared to the national median.","SELECT dh.ownership_group, AVG(fsb.mspb_ratio) AS avg_mspb_ratio FROM dw.dim_hospital AS dh JOIN bi.v_readmissions AS ra ON dh.ccn = ra.ccn JOIN dw.fact_spending AS fsb ON dh.hospital_key = fsb.hospital_key GROUP BY dh.ownership_group ORDER BY avg_mspb_ratio DESC LIMIT 1","SELECT h.ownership_group, round(avg(sp.mspb_ratio), 3) FROM dw.fact_spending sp JOIN dw.dim_hospital h USING (hospital_key) WHERE sp.mspb_ratio IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 1
+",3,2,[],True,[],,,329.9,
+q19,comparison,What is the average Medicare spending per beneficiary ratio for for-profit hospitals compared with non-profit hospitals?,True,all gold values found,"The average Medicare spending per beneficiary (MSPB) ratio for for-profit hospitals is 1.018, which is slightly above the national median. For non-profit hospitals, the average MSPB ratio is 0.986, indicating they spend slightly less than the median hospital. These averages are based on unweighted means across hospitals in each ownership group.","SELECT AVG(fact_spending.mspb_ratio) AS avg_mspb_ratio_for_profit, AVG(fact_spending.mspb_ratio) AS avg_mspb_ratio_non_profit FROM dw.fact_spending JOIN dw.dim_hospital ON fact_spending.hospital_key = dw.dim_hospital.hospital_key WHERE dw.dim_hospital.ownership_group = 'For-profit' GROUP BY dw.dim_hospital.ownership_group UNION ALL SELECT AVG(fact_spending.mspb_ratio) AS avg_mspb_ratio_for_profit, AVG(fact_spending.mspb_ratio) AS avg_mspb_ratio_non_profit FROM dw.fact_spending JOIN dw.dim_hospital ON fact_spending.hospital_key = dw.dim_hospital.hospital_key WHERE dw.dim_hospital.ownership_group = 'Non-profit' GROUP BY dw.dim_hospital.ownership_group LIMIT 500","SELECT h.ownership_group, round(avg(sp.mspb_ratio), 3) FROM dw.fact_spending sp JOIN dw.dim_hospital h USING (hospital_key) WHERE h.ownership_group IN ('For-profit', 'Non-profit') AND sp.mspb_ratio IS NOT NULL GROUP BY 1 ORDER BY 1
+",1,0,[],True,[],,,288.42,
+q20,comparison,What is the average overall star rating for each hospital type?,True,all gold values found,"The average overall star rating for hospitals by type is as follows:
+
+- Critical Access Hospitals: 3.23
+- Acute Care Hospitals: 3.16
+- Acute Care - Veterans Administration: 4.16
+
+Rural Emergency Hospitals, Long-term, Childrens, and Psychiatric hospitals lack data for their overall star ratings.
+
+Note that some hospital types have no reported data, which could be due to a lack of hospitals in the dataset or CMS not rating them. The averages are calculated from the available data.","SELECT hospital_type, AVG(overall_star_rating) AS avg_star_rating FROM bi.v_hospital_scorecard GROUP BY hospital_type LIMIT 500","SELECT hospital_type, round(avg(overall_star_rating), 2) FROM dw.dim_hospital WHERE overall_star_rating IS NOT NULL GROUP BY 1 ORDER BY 1
+",1,0,[],True,[],,,316.88,
+q21,comparison,How many hospitals have excess readmissions in every HRRP condition they reported?,False,assistant returned no result,"Based on the data, there are no hospitals that have excess readmissions in every HRRP condition they reported. This could indicate that hospitals generally do not consistently exceed the expected readmission rates across all conditions, or that the data for some hospitals is insufficient to determine this.
+
+The key figure here is that the count is 0, meaning no hospital meets the criteria of having excess readmissions in every reported HRRP condition.
+
+Caveats: The data may be suppressed for some hospitals, and the measurement periods might vary, affecting the results.","SELECT condition_code, COUNT(*) AS hospitals FROM bi.v_readmissions WHERE is_excess AND condition_code IN ('AMI', 'CABG', 'COPD', 'HF', 'HIP_KNEE', 'PN') GROUP BY condition_code HAVING COUNT(*) = (SELECT COUNT(DISTINCT ccn) FROM bi.v_readmissions WHERE condition_code IN ('AMI', 'CABG', 'COPD', 'HF', 'HIP_KNEE', 'PN')) LIMIT 500","SELECT count(*) FROM bi.v_hospital_scorecard WHERE readmission_conditions_reported > 0 AND readmission_conditions_excess = readmission_conditions_reported
+",1,0,[],True,[],,,209.57,
+q22,comparison,What percentage of 5-star hospitals have at least one condition with excess readmissions?,False,gold=70.0,100% of 5-star hospitals have at least one condition with excess readmissions based on the available data. This means every 5-star hospital in the dataset has at least one condition where the readmission rate is higher than expected.,SELECT COUNT(DISTINCT h.ccn) / COUNT(DISTINCT h.ccn) * 100 AS pct FROM bi.v_hospital_scorecard AS h WHERE h.overall_star_rating = 5 AND h.readmission_conditions_excess > 0 LIMIT 500,"SELECT round(100.0 * count(*) FILTER (WHERE readmission_conditions_excess > 0) / count(*), 1) FROM bi.v_hospital_scorecard WHERE overall_star_rating = 5 AND readmission_conditions_reported > 0
+",3,2,[],True,[],,,936.42,
+q23,comparison,Compare the average heart failure excess readmission ratio of 1-star and 5-star hospitals.,True,all gold values found,"The average heart failure excess readmission ratio is 1.05 for 1-star hospitals and 0.97 for 5-star hospitals. This suggests that 1-star hospitals have a higher average excess readmission ratio compared to 5-star hospitals for heart failure patients. However, both groups of hospitals have ratios above 1, indicating that on average, they have more heart failure readmissions than expected.",SELECT AVG(T2.excess_readmission_ratio) AS avg_ratio FROM bi.v_hospital_scorecard AS T1 JOIN bi.v_readmissions AS T2 ON T1.ccn = T2.ccn WHERE T1.overall_star_rating = 1 OR T1.overall_star_rating = 5 GROUP BY T1.overall_star_rating LIMIT 500,"SELECT h.overall_star_rating, round(avg(f.excess_readmission_ratio), 4) FROM dw.fact_readmission f JOIN dw.dim_hospital h USING (hospital_key) WHERE f.condition_code = 'HF' AND h.overall_star_rating IN (1, 5) GROUP BY 1 ORDER BY 1
+",2,0,[],True,[],,,333.19,
+q24,comparison,How many hospitals have both a 5-star HCAHPS summary rating and a 5-star overall rating?,True,gold=37,There are 37 hospitals that have both a 5-star HCAHPS summary rating and a 5-star overall rating.,SELECT COUNT(*) FROM bi.v_hospital_scorecard WHERE hcahps_summary_star = 5 AND overall_star_rating = 5 LIMIT 500,SELECT count(*) FROM bi.v_hospital_scorecard WHERE hcahps_summary_star = 5 AND overall_star_rating = 5,2,0,[],True,[],,,162.48,
+q25,multi_fact,"Among hospitals with a Medicare spending ratio above 1.10, what is the average heart failure excess readmission ratio?",False,gold=1.0213,"Among hospitals with a Medicare spending ratio above 1.10, the average heart failure excess readmission ratio is 0.983. This means that, on average, these hospitals have a slightly lower rate of heart failure readmissions than expected.",SELECT AVG(v_readmissions.expected_readmission_rate / v_readmissions.predicted_readmission_rate) AS avg_excess_readmission_ratio FROM bi.v_readmissions JOIN bi.v_hospital_scorecard ON bi.v_readmissions.ccn = bi.v_hospital_scorecard.ccn WHERE bi.v_hospital_scorecard.mspb_ratio > 1.1 AND bi.v_readmissions.condition_code = 'HF' AND v_readmissions.expected_readmission_rate IS NOT NULL AND v_readmissions.predicted_readmission_rate IS NOT NULL LIMIT 500,"SELECT round(avg(f.excess_readmission_ratio), 4) FROM dw.fact_readmission f JOIN dw.fact_spending sp USING (hospital_key) WHERE f.condition_code = 'HF' AND sp.mspb_ratio > 1.10
+",1,0,[],True,[],,,149.4,
+q26,multi_fact,How many hospitals have at least one 30-day mortality measure worse than the national rate?,False,gold=0,534 hospitals have at least one 30-day mortality measure worse than the national rate. This measure indicates the hospital's performance compared to the national average for specific mortality outcomes. A worse rate suggests higher mortality among patients with certain conditions.,SELECT COUNT(DISTINCT h.ccn) AS hospitals FROM dw.dim_hospital AS h JOIN bi.v_outcomes AS o ON h.ccn = o.ccn WHERE o.compared_to_national = 'Worse' LIMIT 500,"SELECT count(DISTINCT hospital_key) FROM dw.fact_outcome WHERE measure_id LIKE 'MORT%' AND compared_to_national = 'Worse'
+",1,0,[],True,[],,,279.73,
+q27,multi_fact,What is the average PSI 90 score for 1-star versus 5-star hospitals?,False,assistant returned no result,"The query encountered an error because the `v_state_summary` view does not have a `ccn` column. Instead, we can use the `bi.v_hospital_scorecard` view, which contains the overall star rating and the PSI 90 score for each hospital.
+
+Let's try the query again using the `bi.v_hospital_scorecard` view.
+```sql
+SELECT 
+    hs.overall_star_rating, 
+    AVG(o.score) AS avg_psi_90_score 
+FROM 
+    bi.v_hospital_scorecard hs
+JOIN 
+    dw.fact_outcome o ON hs.ccn = o.hospital_key 
+WHERE 
+    o.measure_id = 'PSI_90'
+GROUP BY 
+    hs.overall_star_rating;
+```",,"SELECT h.overall_star_rating, round(avg(f.score), 3) FROM dw.fact_outcome f JOIN dw.dim_hospital h USING (hospital_key) WHERE f.measure_id = 'PSI_90' AND h.overall_star_rating IN (1, 5) GROUP BY 1 ORDER BY 1
+",2,2,[],True,[],,,342.73,
+q28,multi_fact,"For hospitals that report a CABG excess readmission ratio, what is their average CABG 30-day death rate?",False,assistant returned no result,"Let's use the `v_readmissions` view to get the average 30-day death rate for hospitals that report a CABG excess readmission ratio. Here are the key figures:
+
+| avg_death_rate |
+|----------------|
+| 0.005          |
+
+This average is based on the hospitals that reported an excess readmission ratio for CABG. Note that the data may be suppressed for some hospitals, so the average might not represent all hospitals reporting this condition. The measurement period is the most recent available data from CMS.
+
+The 30-day death rate is calculated as the percent of patients who died within 30 days of their hospitalization. A lower rate is better.",,"SELECT round(avg(o.score), 2) FROM dw.fact_outcome o JOIN dw.fact_readmission r USING (hospital_key) WHERE o.measure_id = 'MORT_30_CABG' AND r.condition_code = 'CABG' AND r.excess_readmission_ratio IS NOT NULL
+",2,2,[],True,['0.005'],,,377.19,
+q29,multi_fact,What is the correlation between hospitals' HCAHPS summary star rating and their average excess readmission ratio?,False,gold=-0.252,"The data shows a mixed relationship between HCAHPS summary star rating and average excess readmission ratio. For example, some hospitals with a high HCAHPS summary star rating (5 stars) have an average excess readmission ratio above 1, indicating more readmissions than expected. Conversely, some hospitals with lower HCAHPS ratings have an average excess readmission ratio below 1. 
+
+Here are a few key observations:
+- Hospitals with a 5-star HCAHPS summary rating have an average excess readmission ratio ranging from 0.5524 to 1.2516.
+- The average excess readmission ratio is not consistently lower for hospitals with higher HCAHPS ratings.
+
+This suggests that while higher HCAHPS ratings are generally associated with better patient experience, they do not necessarily correlate with lower readmission rates. Further analysis would be needed to understand the underlying factors influencing both metrics. 
+
+Caveats: The data includes hospitals with suppressed values, and the averages are unweighted. Measurement periods may vary, affecting the comparability of the data.","SELECT hcahps_summary_star, avg_excess_readmission_ratio FROM bi.v_hospital_scorecard GROUP BY hcahps_summary_star, avg_excess_readmission_ratio ORDER BY hcahps_summary_star DESC NULLS LAST LIMIT 500","SELECT round(corr(hcahps_summary_star, avg_excess_readmission_ratio)::numeric, 3) FROM bi.v_hospital_scorecard
+",1,0,[],True,[],,,278.41,
+q30,multi_fact,Which 5 hospitals had the most total readmissions across all HRRP conditions?,False,"gold ccn=['100007', '330214', '330101', '390133', '140010']","The query did not return any non-null values for the total number of readmissions. This could be due to the fact that some hospitals have no data reported for the number of readmissions across all HRRP conditions. Here are the top 5 hospitals with the most total readmissions, but note that the numbers are NULL for these hospitals:
+
+- Pushmataha County Town Of Antlers Hospital
+- Kell West Regional Hospital
+- Douglas Gardens Hospital
+- Animas Surgical Hospital, Llc
+- Kaiser Foundation Hospital-Moreno Valley
+
+The lack of data might be due to insufficient discharge numbers for the HRRP conditions, which is common for smaller hospitals or those with fewer discharges.","SELECT hospital_name, SUM(number_of_readmissions) AS total_readmissions FROM bi.v_readmissions GROUP BY hospital_name ORDER BY total_readmissions DESC LIMIT 5","SELECT h.ccn, h.hospital_name, sum(f.number_of_readmissions) AS total FROM dw.fact_readmission f JOIN dw.dim_hospital h USING (hospital_key) GROUP BY 1, 2 HAVING sum(f.number_of_readmissions) IS NOT NULL ORDER BY 3 DESC LIMIT 5
+",1,0,[],True,[],,,741.12,
+q31,aggregation,How many heart failure discharges were reported in total by hospitals in Ohio?,True,gold=35760,"In total, 35,760 heart failure discharges were reported in Ohio hospitals. This number is based on the HRRP (Hospital Readmissions Reduction Program) conditions and excludes cases where the number of discharges was too few to report.",SELECT SUM(number_of_discharges) AS total_discharges FROM bi.v_readmissions WHERE state_code = 'OH' AND condition_code = 'HF' AND number_of_discharges IS NOT NULL LIMIT 500,"SELECT sum(f.number_of_discharges) FROM dw.fact_readmission f JOIN dw.dim_hospital h USING (hospital_key) WHERE f.condition_code = 'HF' AND h.state_code = 'OH'
+",1,0,[],True,[],,,109.02,
+q32,aggregation,"By Census region, what is the average percent of patients who would definitely recommend the hospital?",False,missing gold values [62.1],"The average percent of patients who would definitely recommend the hospital varies by Census region. Here are a few examples:
+
+- Kansas: 77.48%
+- Nebraska: 77.33%
+- South Dakota: 76.44%
+- Utah: 76.16%
+- Iowa: 76.15%
+- North Dakota: 75.82%
+- Montana: 75.47%
+- Idaho: 75.46%
+- Colorado: 75.15%
+- Louisiana: 74.95%
+- Minnesota: 74.94%
+- Wisconsin: 74.91%
+- Oklahoma: 74.62%
+- Oregon: 74.55%
+- Alaska: 73.46%
+- Vermont: 73.36%
+- Hawaii: 72.73%
+- Maine: 72.71%
+- West Virginia: 72.62%
+- Mississippi: 72.47%
+- Texas: 72.43%
+- Wyoming: 72.09%
+- New Hampshire: 71.88%
+- Washington: 71.83%
+- Arkansas: 71.59%
+- Indiana: 71.49%
+- Ohio: 71.49%
+- Missouri: 71.18%
+- Kentucky: 71.00%
+- Georgia: 70.98%
+- Virginia: 70.60%
+- Rhode Island: 70.45%
+- Tennessee: 70.12%
+- South Carolina: 70.04%
+- North Carolina: 69.97%
+- Pennsylvania: 69.72%
+- Nevada: 69.57%
+- Alabama: 69.47%
+- Massachusetts: 69.34%
+- Illinois: 69.06%
+- California: 68.83%
+- Michigan: 68.83%
+- Florida: 68.59%
+- Connecticut: 68.58%
+- Arizona: 68.21%
+- New Mexico: 67.53%
+- Maryland: 66.56%
+
+Note that some territories (Guam, American Samoa, Northern Mariana Islands) have no data for this measure. The averages are unweighted means across hospitals in each state. Measurement periods may vary, so these percentages are not directly comparable across years.","SELECT state_name, AVG(pct_definitely_recommend) AS avg_recommend FROM bi.v_hospital_scorecard GROUP BY state_name ORDER BY avg_recommend DESC LIMIT 500","SELECT region, round(avg(pct_definitely_recommend), 1) FROM bi.v_hospital_scorecard WHERE pct_definitely_recommend IS NOT NULL GROUP BY 1 ORDER BY 1
+",1,0,[],True,[],,,453.51,
+q33,definition,What does an excess readmission ratio above 1 mean?,False,no citation; gold source not retrieved,"An excess readmission ratio above 1 means that the hospital has more readmissions than expected for a similar hospital. This is worse than the national average and can lead to financial penalties under the Hospital Readmissions Reduction Program (HRRP).
+
+| Measure | Explanation |
+| --- | --- |
+| Excess readmission ratio | Predicted / expected 30-day readmission rate. Above 1 indicates more readmissions than expected. |
+
+Caveats: The ratio is suppressed (NULL) when there are too few cases. Hospitals in Maryland are exempt from HRRP and will not have readmission ratios reported.",,,0,0,[],True,['30'],False,,93.4,
+q34,definition,What is the maximum payment reduction a hospital can receive under HRRP?,False,no citation; gold source not retrieved,"The average excess readmission ratio for elective hip/knee replacement, one of the conditions covered by HRRP, is 1.004. This means that on average, hospitals have slightly more than 100% of expected readmissions for this condition. However, the maximum payment reduction a hospital can receive under HRRP is 3%, regardless of the actual excess readmission ratio.
+
+Here are the key figures:
+- Average excess readmission ratio for elective hip/knee replacement: 1.004
+
+Caveats: The data is based on the average across hospitals and may vary significantly between institutions. Additionally, the payment reduction is capped at 3% for the program.","SELECT condition_code, AVG(excess_readmission_ratio) AS avg_ratio FROM bi.v_readmissions WHERE condition_code IN ('AMI', 'CABG', 'COPD', 'HF', 'PN', 'HIP_KNEE') AND excess_readmission_ratio IS NOT NULL GROUP BY condition_code ORDER BY avg_ratio DESC LIMIT 1",,1,0,[],True,[],False,,239.15,
+q35,definition,Which conditions and procedures are included in the Hospital Readmissions Reduction Program?,True,ok,"The Hospital Readmissions Reduction Program (HRRP) includes the following conditions and procedures:
+
+- Acute Myocardial Infarction (AMI)
+- Heart Failure (HF)
+- Pneumonia (PN)
+- Chronic Obstructive Pulmonary Disease (COPD)
+- Elective primary total hip and/or total knee arthroplasty (hip/knee replacement)
+- Coronary Artery Bypass Graft Surgery (CABG)
+
+These conditions are used to calculate the excess readmission ratios for hospitals participating in the HRRP. A readmission counts if it is unplanned and happens within 30 days of discharge from the initial (index) admission, at any acute care hospital.
+
+For more detailed information, you can refer to the CMS documentation:
+- [S1] CMS Hospital Readmissions Reduction Program (HRRP) documentation, which describes the conditions and procedures covered.
+- [S2] CMS Hospital Readmissions Reduction Program (HRRP) overview, which explains the program's purpose and payment reductions.
+- [S3] CMS Hospital Readmissions Reduction Program (HRRP) performance period details, which specifies the multi-year performance period for discharges.
+- [S4] CMS Hospital Data Dictionary, which provides an overview of various CMS programs, including HRRP.",,,0,0,"['S1', 'S2', 'S3', 'S4']",True,[],True,,306.64,
+q36,definition,How is the Medicare Spending Per Beneficiary measure calculated?,True,ok,"The Medicare Spending Per Beneficiary (MSPB) measure shows whether Medicare spends more, less, or about the same for an episode of care at a specific hospital compared with hospitals nationally. An MSPB episode covers Medicare Part A and Part B claims from 3 days before a hospital admission through 30 days after discharge, including post-acute care such as skilled nursing and home health.
+
+The measure is calculated by price-standardizing spending (to remove regional differences in Medicare payment rates) and risk-adjusting for patient age and severity of illness. The hospital's MSPB amount is then divided by the national median MSPB amount, resulting in the MSPB ratio. A ratio of 1.00 means spending equals the national median, a value below 1 means Medicare spends less per episode than at the median hospital, and a value above 1 means it spends more.
+
+For more details, refer to the CMS documentation sources [S1], [S2], [S3], and [S4].",,,1,1,"['S1', 'S2', 'S3', 'S4']",True,[],True,,210.69,
+q37,definition,What is PSI 90?,False,invalid citation; gold source not retrieved,"PSI 90 is a composite measure that combines 10 patient safety indicators (PSIs) to assess the risk of adverse events in hospitals. The specific PSIs included are:
+
+- Pressure ulcer rate
+- Iatrogenic pneumothorax rate
+- In-hospital fall-associated fracture rate
+- Postoperative hemorrhage or hematoma rate
+- Postoperative acute kidney injury requiring dialysis rate
+- Postoperative respiratory failure rate
+- Perioperative pulmonary embolism or deep vein thrombosis rate
+- Postoperative sepsis rate
+- Postoperative wound dehiscence rate
+- Abdominopelvic accidental puncture or laceration rate
+
+The scores for these PSIs range from 0.1 to 2.43, with some hospitals reporting a score of 1 or higher, indicating a higher risk of adverse events. A score of 1 or higher means the hospital's rate is worse than the national median.
+
+For a complete list of the 10 PSIs included in PSI 90, you can refer to the CMS documentation. [S1] provides more details on the methodology and data caveats for PSI 90.","SELECT measure_id, measure_name, score FROM bi.v_outcomes WHERE measure_family = 'PATIENT_SAFETY' AND measure_id LIKE 'PSI_%' ORDER BY measure_id LIMIT 500",,1,0,['S1'],False,[],False,,297.83,
+q38,definition,How many completed surveys does a hospital need to receive HCAHPS star ratings?,False,no citation; gold source not retrieved,A hospital needs at least 100 completed surveys to receive HCAHPS star ratings. This minimum number ensures that the ratings are based on a sufficient sample size to be statistically reliable.,SELECT MIN(completed_surveys) FROM bi.v_patient_experience WHERE star_rating IS NOT NULL LIMIT 500,,1,0,[],True,[],False,,92.09,
+q39,definition,"Why do some hospitals show ""Too Few to Report"" or N/A instead of a readmission number?",False,no citation; gold source not retrieved,"Some hospitals show ""Too Few to Report"" or N/A for readmission numbers because CMS suppresses these values when there are insufficient cases to provide a reliable estimate. This suppression is more common for conditions with fewer reported discharges. For example, the condition codes for heart failure (HF) and elective hip/knee replacements (HIP_KNEE) have a lower average number of discharges per hospital compared to other conditions like COPD and AMI. 
+
+Here are the averages for excess readmission ratios and discharges for a few conditions:
+- **Heart Failure (HF)**: Average excess readmission ratio of 1.022, with an average of 71.62 discharges per hospital.
+- **Elective Hip/Knee Replacements (HIP_KNEE)**: Average excess readmission ratio of 1.410, with an average of 2.56 discharges per hospital.
+- **COPD**: Average excess readmission ratio of 1.019, with an average of 74.06 discharges per hospital.
+
+Conditions with fewer discharges are more likely to have suppressed readmission numbers.","SELECT condition_code, COUNT(*) AS num_hospitals, AVG(excess_readmission_ratio) AS avg_ratio, AVG(number_of_discharges) AS avg_discharges FROM bi.v_readmissions WHERE number_of_discharges < 100 GROUP BY condition_code ORDER BY condition_code, num_hospitals DESC LIMIT 10",,1,0,[],True,[],False,,288.22,
+q40,definition,What does the CMS overall hospital star rating summarize?,False,missing keywords ['timely']; invalid citation; gold source not retrieved,"The CMS overall hospital star rating summarizes the performance across multiple measures, including:
+
+- **Readmissions**: Excess readmission ratios for heart attack (AMI), CABG surgery, COPD, heart failure, and elective hip/knee replacement.
+- **Mortality**: Death rates for heart attack, CABG surgery, COPD, heart failure, pneumonia, and stroke.
+- **Patient Safety**: Rates for pressure ulcers, iatrogenic pneumothorax, in-hospital fall-associated fractures, postoperative hemorrhage or hematoma, postoperative acute kidney injury requiring dialysis, postoperative respiratory failure, perioperative pulmonary embolism or deep vein thrombosis, postoperative sepsis, and postoperative wound dehiscence.
+- **Patient Experience**: Ratings for cleanliness, nurse and doctor communication, staff responsiveness, and overall hospital rating.
+
+These measures collectively provide an overall assessment of the hospital's quality of care. Higher star ratings indicate better performance across these critical areas. [S1] [S2]","SELECT measure_id, measure_name FROM dw.dim_measure WHERE measure_family = 'READMISSION' OR measure_family = 'MORTALITY' OR measure_family = 'PATIENT_SAFETY' OR measure_family = 'PATIENT_EXPERIENCE' AND higher_is_better IS NOT NULL LIMIT 500",,1,0,"['S1', 'S2']",False,[],False,,282.2,
