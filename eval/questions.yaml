@@ -58,11 +58,14 @@ questions:
   match: scalar
   gold_sql: SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY mspb_ratio) FROM dw.fact_spending WHERE mspb_ratio IS NOT NULL
 
+# q08 replaced on Dec 2, 2026: the loaded CMS release has no national comparison for mortality
+# measures, so "worse than national" had gold = 0. Was: "How many hospitals have a heart failure
+# death rate worse than the national rate?"
 - id: q08
-  category: lookup
-  question: How many hospitals have a heart failure death rate worse than the national rate?
+  category: aggregation
+  question: What is the average 30-day death rate for heart failure patients across hospitals?
   match: scalar
-  gold_sql: SELECT count(*) FROM dw.fact_outcome WHERE measure_id = 'MORT_30_HF' AND compared_to_national = 'Worse'
+  gold_sql: SELECT round(avg(score), 2) FROM dw.fact_outcome WHERE measure_id = 'MORT_30_HF'
 
 - id: q09
   category: aggregation
@@ -213,13 +216,15 @@ questions:
     JOIN dw.fact_spending sp USING (hospital_key)
     WHERE f.condition_code = 'HF' AND sp.mspb_ratio > 1.10
 
+# q26 replaced on Dec 2, 2026 for the same reason as q08. Was: "How many hospitals have at least
+# one 30-day mortality measure worse than the national rate?"
 - id: q26
   category: multi_fact
-  question: How many hospitals have at least one 30-day mortality measure worse than the national rate?
+  question: How many hospitals with a 1- or 2-star overall rating have a PSI 90 patient safety score worse than the national value?
   match: scalar
   gold_sql: >
-    SELECT count(DISTINCT hospital_key) FROM dw.fact_outcome
-    WHERE measure_id LIKE 'MORT%' AND compared_to_national = 'Worse'
+    SELECT count(*) FROM dw.fact_outcome f JOIN dw.dim_hospital h USING (hospital_key)
+    WHERE f.measure_id = 'PSI_90' AND f.compared_to_national = 'Worse' AND h.overall_star_rating IN (1, 2)
 
 - id: q27
   category: multi_fact

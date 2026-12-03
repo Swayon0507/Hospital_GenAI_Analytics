@@ -63,7 +63,7 @@ Then:
   Conditions Reported, Total Discharges. Conditional formatting on the ratio with the `ERR Color` measure
   (Format > Cell elements > Background color > fx > Field value).
 - Table: hospitals in the state with `hospital_name`, `city`, `overall_star_rating`, Avg Excess Readmission Ratio,
-  Avg MSPB Ratio, Mortality Measures Worse, sorted by the ratio descending.
+  Avg MSPB Ratio, HF 30-day Death Rate %, Safety Measures Worse, sorted by the ratio descending.
 - Scatter: `dim_hospital[hospital_name]` as values, X = Avg MSPB Ratio, Y = Avg Excess Readmission Ratio,
   size = Total Discharges (spending versus readmissions).
 

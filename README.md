@@ -25,7 +25,7 @@ flowchart LR
     R -->|hpa.load_staging| S[(staging<br/>all TEXT)]
     S -->|sql/10, sql/20| W[(dw<br/>star schema)]
     W -->|sql/30| B[(bi<br/>views)]
-    W --> Q{52 data-quality<br/>checks}
+    W --> Q{53 data-quality<br/>checks}
     B --> AS[GenAI assistant<br/>text-to-SQL + RAG]
     D[CMS docs] --> AS
     W --> PBI[Power BI dashboard]
@@ -83,7 +83,7 @@ src/hpa/
   download.py               resolves CMS dataset IDs to current CSVs and downloads them
   load_staging.py           CSV -> staging (TEXT), with row counts and hashes in audit.load_log
   pipeline.py               orchestrates stage -> build -> dq
-  dq/checks.py              52 data-quality checks -> audit.dq_results + reports/dq_report.md
+  dq/checks.py              53 data-quality checks -> audit.dq_results + reports/dq_report.md
   assistant/                agent loop, LLM providers, SQL guardrail, schema context, RAG
   eval/harness.py           40-question evaluation, accuracy and grounding metrics
   insights.py               computes candidate findings for the insights report

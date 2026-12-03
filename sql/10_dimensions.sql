@@ -147,15 +147,17 @@ JOIN dw.dim_condition c ON c.condition_code = replace(substring(h.measure_name F
 INSERT INTO dw.dim_measure
 SELECT DISTINCT ON (measure_id)
     measure_id, measure_name,
-    CASE WHEN measure_id LIKE 'MORT%' THEN 'MORTALITY'
-         WHEN measure_id LIKE 'PSI%'  THEN 'PATIENT_SAFETY'
+    CASE WHEN measure_id LIKE 'PSI%' THEN 'PATIENT_SAFETY'
+         WHEN measure_id LIKE 'MORT%' OR measure_name ILIKE '%mortality%' OR measure_name ILIKE '%death%'
+              THEN 'MORTALITY'
          ELSE 'COMPLICATION' END,
     CASE WHEN measure_id LIKE 'MORT_30_%' THEN substring(measure_id FROM 9)
          WHEN measure_id = 'COMP_HIP_KNEE' THEN 'HIP_KNEE' END,
     'complications_deaths', false,
     CASE WHEN measure_id LIKE 'MORT%' OR measure_id = 'COMP_HIP_KNEE' THEN 'percent'
          WHEN measure_id = 'PSI_90' THEN 'composite ratio'
-         ELSE 'rate per 1,000 eligible discharges' END
+         WHEN measure_id LIKE 'PSI%' THEN 'rate per 1,000 eligible discharges'
+         ELSE 'see measure name and the CMS data dictionary' END
 FROM staging.complications_deaths
 WHERE measure_id IS NOT NULL
 ORDER BY measure_id;

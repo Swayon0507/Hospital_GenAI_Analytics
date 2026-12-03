@@ -57,13 +57,18 @@ DIVIDE ( CALCULATE ( AVERAGE ( fact_patient_experience[answer_percent] ),
     fact_patient_experience[measure_id] = "H_HSP_RATING_9_10" ), 100 )
 
 // ---------------------------------------------------------------- mortality and safety
-Mortality Measures Worse =
-CALCULATE ( COUNTROWS ( fact_outcome ), dim_measure[measure_family] = "MORTALITY",
+// The CMS release loaded in Nov 2026 has no national comparison for mortality measures,
+// so comparisons use the patient safety indicators and mortality uses the rates.
+Safety Measures Worse =
+CALCULATE ( COUNTROWS ( fact_outcome ), dim_measure[measure_family] = "PATIENT_SAFETY",
     fact_outcome[compared_to_national] = "Worse" )
 
-Hospitals with Worse Mortality =
-CALCULATE ( DISTINCTCOUNT ( fact_outcome[hospital_key] ), dim_measure[measure_family] = "MORTALITY",
+Hospitals with Worse PSI 90 =
+CALCULATE ( DISTINCTCOUNT ( fact_outcome[hospital_key] ), fact_outcome[measure_id] = "PSI_90",
     fact_outcome[compared_to_national] = "Worse" )
+
+HF 30-day Death Rate % =
+DIVIDE ( CALCULATE ( AVERAGE ( fact_outcome[score] ), fact_outcome[measure_id] = "MORT_30_HF" ), 100 )
 
 Avg 30-day Death Rate % =
 DIVIDE ( CALCULATE ( AVERAGE ( fact_outcome[score] ), dim_measure[measure_family] = "MORTALITY" ), 100 )

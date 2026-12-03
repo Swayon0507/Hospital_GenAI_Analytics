@@ -64,6 +64,11 @@ def checks() -> list[Check]:
                    "Share of HRRP rows with a numeric excess readmission ratio (CMS suppresses small hospitals)",
                    "SELECT round(100.0 * count(excess_readmission_ratio) / count(*), 1) FROM dw.fact_readmission",
                    ">= 50%", lambda v: v >= 50, "warning"))
+    c.append(Check("COMP_outcome_comparison_coverage", "completeness",
+                   "Outcome measures for which CMS published no 'compared to national' result for any hospital",
+                   "SELECT count(*) FROM (SELECT measure_id FROM dw.fact_outcome GROUP BY 1 HAVING "
+                   "count(*) FILTER (WHERE compared_to_national <> 'Not Available') = 0) m",
+                   *eq0(), "warning"))
     c.append(Check("COMP_star_rating_coverage", "completeness",
                    "Share of hospitals with a CMS overall star rating",
                    "SELECT round(100.0 * count(overall_star_rating) / count(*), 1) FROM dw.dim_hospital WHERE in_general_info",
@@ -205,5 +210,5 @@ def write_report(results: list[Result], run_id: str) -> str:
         lines.append(f"| `{r.check_id}` | {r.category} | {r.description} | {r.severity} | {r.expected} | "
                      f"{r.observed} | {status} |")
     path = config.REPORTS_DIR / "dq_report.md"
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return str(path)

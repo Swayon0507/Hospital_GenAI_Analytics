@@ -1,8 +1,8 @@
 # Data-quality results
 
-Run `20261129T090005.136361` on data source **fixtures** (synthetic fixtures, not real CMS data).
+Run `20261202T224603.764463` on data source **cms**.
 
-**52 checks: 51 passed, 0 errors, 1 warnings.**
+**53 checks: 50 passed, 0 errors, 3 warnings.**
 
 | Check | Category | Description | Severity | Expected | Observed | Result |
 |---|---|---|---|---|---|---|
@@ -15,8 +15,9 @@ Run `20261129T090005.136361` on data source **fixtures** (synthetic fixtures, no
 | `COMP_complications_deaths_measure` | completeness | staging.complications_deaths: measure ID is never missing | error | 0 | 0 | PASS |
 | `COMP_hcahps_measure` | completeness | staging.hcahps: measure ID is never missing | error | 0 | 0 | PASS |
 | `COMP_mspb_measure` | completeness | staging.mspb: measure ID is never missing | error | 0 | 0 | PASS |
-| `COMP_hrrp_err_reported` | completeness | Share of HRRP rows with a numeric excess readmission ratio (CMS suppresses small hospitals) | warning | >= 50% | 97.7% | PASS |
-| `COMP_star_rating_coverage` | completeness | Share of hospitals with a CMS overall star rating | warning | >= 50% | 87.4% | PASS |
+| `COMP_hrrp_err_reported` | completeness | Share of HRRP rows with a numeric excess readmission ratio (CMS suppresses small hospitals) | warning | >= 50% | 63.9% | PASS |
+| `COMP_outcome_comparison_coverage` | completeness | Outcome measures for which CMS published no 'compared to national' result for any hospital | warning | 0 | 8 | WARN |
+| `COMP_star_rating_coverage` | completeness | Share of hospitals with a CMS overall star rating | warning | >= 50% | 58.3% | PASS |
 | `UNIQ_general_info_ccn` | uniqueness | Hospital General Information has one row per CCN | error | 0 | 0 | PASS |
 | `UNIQ_hrrp_grain` | uniqueness | staging.hrrp has one row per CCN x measure | error | 0 | 0 | PASS |
 | `UNIQ_complications_deaths_grain` | uniqueness | staging.complications_deaths has one row per CCN x measure | error | 0 | 0 | PASS |
@@ -27,7 +28,7 @@ Run `20261129T090005.136361` on data source **fixtures** (synthetic fixtures, no
 | `VALID_complications_deaths_ccn_format` | validity | staging.complications_deaths: every CCN is 6 letters/digits after padding | error | 0 | 0 | PASS |
 | `VALID_hcahps_ccn_format` | validity | staging.hcahps: every CCN is 6 letters/digits after padding | error | 0 | 0 | PASS |
 | `VALID_mspb_ccn_format` | validity | staging.mspb: every CCN is 6 letters/digits after padding | error | 0 | 0 | PASS |
-| `VALID_err_range` | validity | Excess readmission ratio is between 0.5 and 2.0 | warning | 0 | 0 | PASS |
+| `VALID_err_range` | validity | Excess readmission ratio is between 0.5 and 2.0 | warning | 0 | 1 | WARN |
 | `VALID_readm_rates_range` | validity | Predicted and expected readmission rates are 0-100% | error | 0 | 0 | PASS |
 | `VALID_err_text_codes` | validity | Non-numeric values in Excess Readmission Ratio are only known CMS codes | warning | 0 | 0 | PASS |
 | `VALID_overall_rating_codes` | validity | Hospital overall rating is 1-5 or a known CMS code | error | 0 | 0 | PASS |
@@ -47,7 +48,7 @@ Run `20261129T090005.136361` on data source **fixtures** (synthetic fixtures, no
 | `REF_fact_patient_experience_measure` | referential | dw.fact_patient_experience: no orphan measure IDs | error | 0 | 0 | PASS |
 | `REF_fact_spending_hospital` | referential | dw.fact_spending: no orphan hospital keys | error | 0 | 0 | PASS |
 | `REF_fact_spending_measure` | referential | dw.fact_spending: no orphan measure IDs | error | 0 | 0 | PASS |
-| `REF_fact_ccn_not_in_general_info` | referential | Hospitals in measure files but missing from General Information (kept, flagged) | warning | 0 | 2 | WARN |
+| `REF_fact_ccn_not_in_general_info` | referential | Hospitals in measure files but missing from General Information (kept, flagged) | warning | 0 | 37 | WARN |
 | `RECON_general_info_staging_rows` | reconciliation | staging.general_info row count equals the source CSV row count | error | 0 | 0 | PASS |
 | `RECON_hrrp_staging_rows` | reconciliation | staging.hrrp row count equals the source CSV row count | error | 0 | 0 | PASS |
 | `RECON_complications_deaths_staging_rows` | reconciliation | staging.complications_deaths row count equals the source CSV row count | error | 0 | 0 | PASS |

@@ -1,0 +1,59 @@
+relationship 05175939-f186-5fa6-a1d2-86e6f44f06cc
+	fromColumn: fact_readmission.hospital_key
+	toColumn: dim_hospital.hospital_key
+
+relationship d146bb74-3205-5563-92ca-cba3f846fda1
+	fromColumn: fact_outcome.hospital_key
+	toColumn: dim_hospital.hospital_key
+
+relationship 97edd100-1811-596b-8c8b-f0a86b980e44
+	fromColumn: fact_patient_experience.hospital_key
+	toColumn: dim_hospital.hospital_key
+
+relationship dd5020d9-c181-506a-880b-0fface9b4ac6
+	fromColumn: fact_spending.hospital_key
+	toColumn: dim_hospital.hospital_key
+
+relationship ce21ef7f-1beb-5036-9abd-0bfb85033515
+	fromColumn: dim_hospital.state_code
+	toColumn: dim_state.state_code
+
+relationship e7eeb0a6-ce38-5871-995f-21d08a2de954
+	fromColumn: fact_readmission.condition_code
+	toColumn: dim_condition.condition_code
+
+relationship f620e518-f5b0-50a5-8bc7-ebae7899e8d1
+	fromColumn: fact_outcome.condition_code
+	toColumn: dim_condition.condition_code
+
+relationship afe2ad38-1926-569a-b7ac-e8fa122cfaaf
+	fromColumn: fact_readmission.measure_id
+	toColumn: dim_measure.measure_id
+
+relationship 487128e4-2bdc-566c-801f-86e7e26d93f9
+	fromColumn: fact_outcome.measure_id
+	toColumn: dim_measure.measure_id
+
+relationship 204acc7f-bd93-5860-9825-11561889a525
+	fromColumn: fact_patient_experience.measure_id
+	toColumn: dim_measure.measure_id
+
+relationship 9044c3ce-0e91-5339-b8d2-74199e74672c
+	fromColumn: fact_spending.measure_id
+	toColumn: dim_measure.measure_id
+
+relationship 5d98b447-7fc9-5ee1-b256-8a5d83fd22f8
+	fromColumn: fact_readmission.period_key
+	toColumn: dim_period.period_key
+
+relationship 65f9aa95-2b95-5885-babb-10f751dc5841
+	fromColumn: fact_outcome.period_key
+	toColumn: dim_period.period_key
+
+relationship fa3e605c-640c-5a73-b96e-3c17628c77ba
+	fromColumn: fact_patient_experience.period_key
+	toColumn: dim_period.period_key
+
+relationship 86f939aa-ae6e-583e-9283-0add60d0c339
+	fromColumn: fact_spending.period_key
+	toColumn: dim_period.period_key

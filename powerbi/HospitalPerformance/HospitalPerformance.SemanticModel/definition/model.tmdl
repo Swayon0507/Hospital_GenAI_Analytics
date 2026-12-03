@@ -1,0 +1,20 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+ref table _Measures
+ref table dim_state
+ref table dim_condition
+ref table dim_hospital
+ref table dim_measure
+ref table dim_period
+ref table fact_readmission
+ref table fact_outcome
+ref table fact_patient_experience
+ref table fact_spending

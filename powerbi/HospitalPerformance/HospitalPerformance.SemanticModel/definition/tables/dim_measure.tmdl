@@ -1,0 +1,70 @@
+table dim_measure
+	lineageTag: db522a3a-fa7f-5bc0-95ed-36543b922b06
+
+	column measure_id
+		dataType: string
+		lineageTag: 2364e883-f24a-54ab-9390-7a9fb6079073
+		summarizeBy: none
+		sourceColumn: measure_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column measure_name
+		dataType: string
+		lineageTag: 30f3e0ba-a60d-5730-8755-cb6708241fa7
+		summarizeBy: none
+		sourceColumn: measure_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column measure_family
+		dataType: string
+		lineageTag: 70646a9c-258f-5748-94de-4b732bf60120
+		summarizeBy: none
+		sourceColumn: measure_family
+
+		annotation SummarizationSetBy = Automatic
+
+	column condition_code
+		dataType: string
+		lineageTag: edbcc99a-3494-5c12-8139-d6edd75c0f72
+		summarizeBy: none
+		sourceColumn: condition_code
+
+		annotation SummarizationSetBy = Automatic
+
+	column source_dataset
+		dataType: string
+		lineageTag: d27bdc63-9a64-5a62-b653-9bbc80777475
+		summarizeBy: none
+		sourceColumn: source_dataset
+
+		annotation SummarizationSetBy = Automatic
+
+	column higher_is_better
+		dataType: boolean
+		lineageTag: 34695d44-f210-5013-9871-3e838228b415
+		summarizeBy: none
+		sourceColumn: higher_is_better
+
+		annotation SummarizationSetBy = Automatic
+
+	column unit
+		dataType: string
+		lineageTag: e8f5f69d-972d-5430-a6b9-640652f9318a
+		summarizeBy: none
+		sourceColumn: unit
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_measure = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="dw", Item="dim_measure"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"measure_id", "measure_name", "measure_family", "condition_code", "source_dataset", "higher_is_better", "unit"})
+				in
+				    Selected
+
+	annotation PBI_ResultType = Table

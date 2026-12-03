@@ -1,0 +1,201 @@
+table _Measures
+	lineageTag: 371e4d13-85dc-5c3a-bacb-bc151dac10e4
+
+	measure Hospitals = DISTINCTCOUNT ( dim_hospital[hospital_key] )
+		formatString: #,0
+		displayFolder: Counts
+		lineageTag: d6a86ea8-9480-528b-9b17-6120a22318fe
+
+	measure 'Rated Hospitals' = CALCULATE ( [Hospitals], NOT ISBLANK ( dim_hospital[overall_star_rating] ) )
+		formatString: #,0
+		displayFolder: Counts
+		lineageTag: 7bea4c66-70a8-5a8f-a818-c18d555ab13d
+
+	measure 'Avg Excess Readmission Ratio' = AVERAGE ( fact_readmission[excess_readmission_ratio] )
+		formatString: 0.000
+		displayFolder: Readmissions
+		lineageTag: 7b6672fe-8cb0-5aac-9cd6-2ab861d126df
+
+	measure 'Conditions Reported' = COUNT ( fact_readmission[excess_readmission_ratio] )
+		formatString: #,0
+		displayFolder: Readmissions
+		lineageTag: f7ed944a-36c2-546b-a909-3d5d722a3532
+
+	measure 'Conditions in Excess' = CALCULATE ( COUNTROWS ( fact_readmission ), fact_readmission[is_excess] = TRUE () )
+		formatString: #,0
+		displayFolder: Readmissions
+		lineageTag: cc7eecc8-5015-5670-b24a-2ce229caa19c
+
+	measure '% Conditions in Excess' = DIVIDE ( [Conditions in Excess], [Conditions Reported] )
+		formatString: 0.0%
+		displayFolder: Readmissions
+		lineageTag: 8c221ef6-4c3f-59db-ad88-0f33fc5ae554
+
+	measure 'Hospitals with Any Excess' = CALCULATE ( DISTINCTCOUNT ( fact_readmission[hospital_key] ), fact_readmission[is_excess] = TRUE () )
+		formatString: #,0
+		displayFolder: Readmissions
+		lineageTag: a69f5300-5aae-5452-bb30-c090befd1fe3
+
+	measure '% Hospitals with Any Excess' =
+			DIVIDE (
+			[Hospitals with Any Excess],
+			CALCULATE ( DISTINCTCOUNT ( fact_readmission[hospital_key] ), NOT ISBLANK ( fact_readmission[excess_readmission_ratio] ) )
+			)
+		formatString: 0.0%
+		displayFolder: Readmissions
+		lineageTag: 396d21ce-6064-5b3d-a709-146bc4ccc309
+
+	measure 'ERR vs National' =
+			[Avg Excess Readmission Ratio]
+			- CALCULATE ( [Avg Excess Readmission Ratio], REMOVEFILTERS ( dim_hospital ), REMOVEFILTERS ( dim_state ) )
+		formatString: +0.000;-0.000;0.000
+		displayFolder: Readmissions
+		lineageTag: 77452f02-88ff-5147-9db8-4ffca0b597fa
+
+	measure 'State Rank by ERR' =
+			IF (
+			HASONEVALUE ( dim_state[state_name] ),
+			RANKX ( ALLSELECTED ( dim_state[state_name] ), [Avg Excess Readmission Ratio], , DESC, DENSE )
+			)
+		formatString: 0
+		displayFolder: Readmissions
+		lineageTag: e8a9e9ac-95e3-5c98-a7d4-fc7ed11def95
+
+	measure 'Worst Condition' =
+			VAR t = ADDCOLUMNS ( VALUES ( dim_condition[condition_name] ), "@err", [Avg Excess Readmission Ratio] )
+			VAR top1 = TOPN ( 1, FILTER ( t, NOT ISBLANK ( [@err] ) ), [@err], DESC )
+			RETURN MAXX ( top1, dim_condition[condition_name] )
+		displayFolder: Readmissions
+		lineageTag: 54d6fa69-550c-55a1-befd-df9e97462fc6
+
+	measure 'Total Readmissions' = SUM ( fact_readmission[number_of_readmissions] )
+		formatString: #,0
+		displayFolder: Readmissions
+		lineageTag: b92bd3c2-c5d6-55eb-8e55-ee24d0fa6369
+
+	measure 'Total Discharges' = SUM ( fact_readmission[number_of_discharges] )
+		formatString: #,0
+		displayFolder: Readmissions
+		lineageTag: 54359086-cb9f-53cf-a85c-6cdf8ec74f66
+
+	measure 'Avg Overall Star Rating' = AVERAGE ( dim_hospital[overall_star_rating] )
+		formatString: 0.00
+		displayFolder: Quality ratings
+		lineageTag: c4a819a2-762b-50ac-894b-3a40773036a2
+
+	measure 'Avg HCAHPS Summary Star' = CALCULATE ( AVERAGE ( fact_patient_experience[star_rating] ), fact_patient_experience[measure_id] = "H_STAR_RATING" )
+		formatString: 0.00
+		displayFolder: Quality ratings
+		lineageTag: 8b8ba55b-2524-5ff4-9b62-3bb2e9d3546d
+
+	measure '% Definitely Recommend' =
+			DIVIDE (
+			CALCULATE ( AVERAGE ( fact_patient_experience[answer_percent] ), fact_patient_experience[measure_id] = "H_RECMND_DY" ),
+			100
+			)
+		formatString: 0.0%
+		displayFolder: Quality ratings
+		lineageTag: 6f26790a-0973-5f4d-92c2-88e9d37d3b20
+
+	measure '% Rated 9 or 10' =
+			DIVIDE (
+			CALCULATE ( AVERAGE ( fact_patient_experience[answer_percent] ), fact_patient_experience[measure_id] = "H_HSP_RATING_9_10" ),
+			100
+			)
+		formatString: 0.0%
+		displayFolder: Quality ratings
+		lineageTag: d4b919e8-b632-5878-937e-649efed4a87c
+
+	measure 'Safety Measures Worse' =
+			CALCULATE (
+			COUNTROWS ( fact_outcome ),
+			dim_measure[measure_family] = "PATIENT_SAFETY",
+			fact_outcome[compared_to_national] = "Worse"
+			)
+		formatString: #,0
+		displayFolder: Mortality and safety
+		lineageTag: 2e72032e-647a-58c0-bb99-cff5a4738a65
+
+	measure 'Hospitals with Worse PSI 90' =
+			CALCULATE (
+			DISTINCTCOUNT ( fact_outcome[hospital_key] ),
+			fact_outcome[measure_id] = "PSI_90",
+			fact_outcome[compared_to_national] = "Worse"
+			)
+		formatString: #,0
+		displayFolder: Mortality and safety
+		lineageTag: 4f3ef548-116a-543a-8490-a253ca72319c
+
+	measure 'HF 30-day Death Rate %' = DIVIDE ( CALCULATE ( AVERAGE ( fact_outcome[score] ), fact_outcome[measure_id] = "MORT_30_HF" ), 100 )
+		formatString: 0.0%
+		displayFolder: Mortality and safety
+		lineageTag: 76998870-476f-5841-a9b6-4bad0a7d248d
+
+	measure 'Avg 30-day Death Rate %' = DIVIDE ( CALCULATE ( AVERAGE ( fact_outcome[score] ), dim_measure[measure_family] = "MORTALITY" ), 100 )
+		formatString: 0.0%
+		displayFolder: Mortality and safety
+		lineageTag: 4f52bf88-e3c6-5b0b-8a26-61c7601cb156
+
+	measure 'Avg PSI 90' = CALCULATE ( AVERAGE ( fact_outcome[score] ), fact_outcome[measure_id] = "PSI_90" )
+		formatString: 0.00
+		displayFolder: Mortality and safety
+		lineageTag: 4a5b8ec7-472b-5e91-bbb2-825477aa4c7e
+
+	measure 'Avg MSPB Ratio' = AVERAGE ( fact_spending[mspb_ratio] )
+		formatString: 0.000
+		displayFolder: Spending
+		lineageTag: 56f0b2ac-32c8-50cc-83e2-798b400da0e1
+
+	measure 'Hospitals Above National Spending' = CALCULATE ( DISTINCTCOUNT ( fact_spending[hospital_key] ), fact_spending[mspb_ratio] > 1 )
+		formatString: #,0
+		displayFolder: Spending
+		lineageTag: f9c8fa73-67e3-55a2-a535-24687491f0ac
+
+	measure 'HRRP Risk Flag' =
+			IF (
+			HASONEVALUE ( dim_hospital[hospital_key] ),
+			IF (
+			[Conditions in Excess] > 0,
+			"Excess readmissions in " & [Conditions in Excess] & " condition(s)",
+			"No conditions in excess"
+			)
+			)
+		displayFolder: Labels
+		lineageTag: 846bc57d-a15d-521e-9760-b5ccb41b9519
+
+	measure 'ERR Color' =
+			SWITCH (
+			TRUE (),
+			ISBLANK ( [Avg Excess Readmission Ratio] ), "#BDBDBD",
+			[Avg Excess Readmission Ratio] > 1.02, "#C0392B",
+			[Avg Excess Readmission Ratio] > 1.00, "#E67E22",
+			"#2E86AB"
+			)
+		displayFolder: Labels
+		lineageTag: fef12b3f-46e8-5084-96cb-9c58dbf36d24
+
+	measure 'Selected Context' =
+			"Showing " & FORMAT ( [Hospitals], "#,0" ) & " hospitals"
+			& IF (
+			ISFILTERED ( dim_state[state_name] ),
+			" in " & CONCATENATEX ( VALUES ( dim_state[state_name] ), dim_state[state_name], ", " )
+			)
+		displayFolder: Labels
+		lineageTag: 40b07e06-ecf0-506e-83ae-c468fdd18870
+
+	column Dummy
+		dataType: string
+		isHidden
+		lineageTag: d0752eb0-b1f7-5af9-968a-6bf516fd885b
+		summarizeBy: none
+		sourceColumn: Dummy
+
+	partition _Measures = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [Dummy = text], {})
+				in
+				    Source
+
+	annotation PBI_ResultType = Table

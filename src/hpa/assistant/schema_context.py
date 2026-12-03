@@ -46,6 +46,15 @@ def build(eng: Engine) -> str:
             vals = c.execute(text(f"SELECT DISTINCT {col} FROM {tbl} WHERE {col} IS NOT NULL ORDER BY 1")).scalars().all()
             out.append(f"  {tbl}.{col}: " + ", ".join(map(str, vals)))
 
+        missing = c.execute(text("""SELECT measure_id FROM dw.fact_outcome GROUP BY 1
+                                     HAVING count(*) FILTER (WHERE compared_to_national NOT IN ('Not Available')) = 0
+                                     ORDER BY 1""")).scalars().all()
+        if missing:
+            out.append("\nDATA COVERAGE")
+            out.append("  compared_to_national is 'Not Available' for every hospital for these measures in the loaded "
+                       "CMS release, so 'better/worse than national' cannot be answered for them; compare the score "
+                       "instead and say so: " + ", ".join(missing))
+
         out.append("\nMEASURES (dw.dim_measure: measure_id | family | condition | higher_is_better | name)")
         for row in c.execute(text("""SELECT measure_id, measure_family, coalesce(condition_code, '-'),
                                         higher_is_better, measure_name FROM dw.dim_measure ORDER BY 2, 1""")):

@@ -48,6 +48,9 @@ WITH readm AS (
     SELECT hospital_key,
            count(*) FILTER (WHERE measure_id LIKE 'MORT%' AND compared_to_national = 'Worse')  AS mortality_measures_worse,
            count(*) FILTER (WHERE measure_id LIKE 'MORT%' AND compared_to_national = 'Better') AS mortality_measures_better,
+           count(*) FILTER (WHERE measure_id LIKE 'PSI%' AND compared_to_national = 'Worse')   AS safety_measures_worse,
+           max(score) FILTER (WHERE measure_id = 'MORT_30_HF')                                AS hf_death_rate,
+           max(score) FILTER (WHERE measure_id = 'MORT_30_PN')                                AS pn_death_rate,
            max(score) FILTER (WHERE measure_id = 'PSI_90')                                    AS psi_90_score
     FROM dw.fact_outcome GROUP BY hospital_key
 ), pe AS (
@@ -62,7 +65,8 @@ SELECT h.ccn, h.hospital_name, h.city, h.state_code, s.state_name, s.region, h.h
        h.ownership_group, h.emergency_services, h.overall_star_rating,
        r.avg_excess_readmission_ratio, r.readmission_conditions_reported, r.readmission_conditions_excess,
        r.worst_readmission_condition, r.worst_excess_readmission_ratio,
-       o.mortality_measures_worse, o.mortality_measures_better, o.psi_90_score,
+       o.mortality_measures_worse, o.mortality_measures_better, o.safety_measures_worse,
+       o.hf_death_rate, o.pn_death_rate, o.psi_90_score,
        pe.hcahps_summary_star, pe.pct_rating_9_or_10, pe.pct_definitely_recommend, pe.completed_surveys,
        sp.mspb_ratio, h.in_general_info
 FROM dw.dim_hospital h
@@ -71,7 +75,7 @@ LEFT JOIN readm r USING (hospital_key)
 LEFT JOIN outc  o USING (hospital_key)
 LEFT JOIN pe      USING (hospital_key)
 LEFT JOIN dw.fact_spending sp ON sp.hospital_key = h.hospital_key AND sp.measure_id = 'MSPB-1';
-COMMENT ON VIEW bi.v_hospital_scorecard IS 'Grain: one row per hospital. Overall star rating, readmission summary, mortality counts, PSI 90, HCAHPS summary star, MSPB ratio. Best starting point for hospital-level questions.';
+COMMENT ON VIEW bi.v_hospital_scorecard IS 'Grain: one row per hospital. Overall star rating, readmission summary, 30-day death rates (hf_death_rate, pn_death_rate, percent), PSI 90, patient safety measures worse than national, HCAHPS summary star, MSPB ratio. mortality_measures_worse/better are 0 when CMS publishes no mortality comparison (see DATA COVERAGE). Best starting point for hospital-level questions.';
 
 CREATE OR REPLACE VIEW bi.v_state_summary AS
 SELECT s.state_code, s.state_name, s.region,
@@ -84,6 +88,8 @@ SELECT s.state_code, s.state_name, s.region,
                                                         AS pct_conditions_with_excess_readmissions,
        round(avg(sc.hcahps_summary_star), 2)            AS avg_hcahps_summary_star,
        round(avg(sc.mspb_ratio), 3)                     AS avg_mspb_ratio,
+       round(avg(sc.hf_death_rate), 2)                  AS avg_hf_death_rate,
+       sum(sc.safety_measures_worse)                    AS safety_measures_worse,
        sum(sc.mortality_measures_worse)                 AS mortality_measures_worse
 FROM bi.v_hospital_scorecard sc
 JOIN dw.dim_state s USING (state_code)

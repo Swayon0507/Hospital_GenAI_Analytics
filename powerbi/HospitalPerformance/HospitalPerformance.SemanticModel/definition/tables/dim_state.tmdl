@@ -1,0 +1,39 @@
+table dim_state
+	lineageTag: 12622d65-7811-5108-bf6c-3db65ce94c47
+
+	column state_code
+		dataType: string
+		lineageTag: 74ded2c6-4419-5503-a069-0e9366a1881e
+		summarizeBy: none
+		sourceColumn: state_code
+
+		annotation SummarizationSetBy = Automatic
+
+	column state_name
+		dataType: string
+		lineageTag: 3d7d96dd-7311-5a36-b1cd-251314aa3f43
+		dataCategory: StateOrProvince
+		summarizeBy: none
+		sourceColumn: state_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column region
+		dataType: string
+		lineageTag: d347a2de-3363-565c-93ec-9f26b7985c51
+		summarizeBy: none
+		sourceColumn: region
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_state = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="dw", Item="dim_state"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"state_code", "state_name", "region"})
+				in
+				    Selected
+
+	annotation PBI_ResultType = Table

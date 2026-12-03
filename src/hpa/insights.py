@@ -52,7 +52,8 @@ FINDINGS = [
         "question": "How do spending, readmissions and mortality compare by ownership group?",
         "sql": """SELECT ownership_group, count(*) AS hospitals, round(avg(mspb_ratio), 3) AS avg_mspb,
                          round(avg(avg_excess_readmission_ratio), 4) AS avg_err,
-                         round(avg(mortality_measures_worse), 2) AS avg_mortality_measures_worse
+                         round(avg(hf_death_rate), 2) AS avg_hf_death_rate_pct,
+                         round(avg(safety_measures_worse), 2) AS avg_safety_measures_worse
                   FROM bi.v_hospital_scorecard WHERE in_general_info
                   GROUP BY 1 HAVING count(*) >= 5 ORDER BY avg_mspb DESC NULLS LAST""",
         "draft": "{top} hospitals have the highest average Medicare spending per episode; review whether the "
@@ -73,12 +74,13 @@ FINDINGS = [
     },
     {
         "title": "Spending versus quality",
-        "question": "Do hospitals in the highest MSPB quartile have worse readmission or mortality results?",
+        "question": "Do hospitals in the highest MSPB quartile have worse readmission, death-rate or safety results?",
         "sql": """WITH q AS (SELECT *, ntile(4) OVER (ORDER BY mspb_ratio) AS mspb_quartile
                              FROM bi.v_hospital_scorecard WHERE mspb_ratio IS NOT NULL)
                   SELECT mspb_quartile, count(*) AS hospitals, round(min(mspb_ratio), 2) AS min_mspb,
                          round(max(mspb_ratio), 2) AS max_mspb, round(avg(avg_excess_readmission_ratio), 4) AS avg_err,
-                         round(avg(mortality_measures_worse), 2) AS avg_mortality_measures_worse
+                         round(avg(hf_death_rate), 2) AS avg_hf_death_rate_pct,
+                         round(avg(safety_measures_worse), 2) AS avg_safety_measures_worse
                   FROM q GROUP BY 1 ORDER BY 1""",
         "draft": "Compare quartile 4 with quartile 1: if readmissions are no better at higher spending, "
                  "post-acute spending (skilled nursing, home health) in the 30 days after discharge is the place to look.",
@@ -111,7 +113,7 @@ def main() -> int:
                   "\n".join(line.strip() for line in f["sql"].strip().splitlines()), "```", "", "</details>", ""]
     config.REPORTS_DIR.mkdir(exist_ok=True)
     path = config.REPORTS_DIR / "insights_draft.md"
-    path.write_text("\n".join(lines))
+    path.write_text("\n".join(lines), encoding="utf-8")
     print(f"Wrote {path}")
     return 0
 

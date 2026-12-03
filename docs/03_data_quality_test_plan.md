@@ -23,7 +23,7 @@ automated checks that run after every load, what each one expects, and what happ
 | Referential integrity | Broken joins: fact rows with no matching hospital or measure (orphan keys) |
 | Reconciliation | Rows lost or gained between the source CSV, staging and the warehouse |
 
-## The checks (52)
+## The checks (53)
 
 | Check ID | Category | Description | Expected | Severity |
 |---|---|---|---|---|
@@ -37,6 +37,7 @@ automated checks that run after every load, what each one expects, and what happ
 | `COMP_hcahps_measure` | completeness | staging.hcahps: measure ID is never missing | 0 | error |
 | `COMP_mspb_measure` | completeness | staging.mspb: measure ID is never missing | 0 | error |
 | `COMP_hrrp_err_reported` | completeness | Share of HRRP rows with a numeric excess readmission ratio (CMS suppresses small hospitals) | >= 50% | warning |
+| `COMP_outcome_comparison_coverage` | completeness | Outcome measures for which CMS published no 'compared to national' result for any hospital | 0 | warning |
 | `COMP_star_rating_coverage` | completeness | Share of hospitals with a CMS overall star rating | >= 50% | warning |
 | `UNIQ_general_info_ccn` | uniqueness | Hospital General Information has one row per CCN | 0 | error |
 | `UNIQ_hrrp_grain` | uniqueness | staging.hrrp has one row per CCN x measure | 0 | error |
@@ -109,5 +110,12 @@ The same file checks the parsing rules: "Not Available" and "Too Few to Report" 
 ## Results
 - Latest run: `reports/dq_report.md`.
 - On the synthetic fixtures: all checks pass except the planted orphan warning.
+- **Coverage gap found in the real data (added Dec 2, 2026).** The CMS release loaded on Nov 29, 2026 has *no*
+  "compared to national" result for any hospital on the 30-day mortality measures or hip/knee complications, although
+  the rates themselves are present (for example, 3,040 hospitals have a heart failure death rate). None of the original
+  52 checks caught this, because every value was a valid CMS code. Check `COMP_outcome_comparison_coverage` was added
+  to catch it. As a result, two evaluation questions that asked for "worse than national" mortality had a gold answer
+  of 0, and were replaced (q08, q26); the views, insights and dashboard use death rates and patient safety comparisons
+  instead, and the assistant is told which measures lack comparisons.
 - **To do after loading real CMS data:** paste the summary line from `reports/dq_report.md` here, and explain every
   warning (for example, the share of suppressed ratios, and any hospitals missing from General Information).
