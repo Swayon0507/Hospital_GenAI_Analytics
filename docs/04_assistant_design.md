@@ -54,9 +54,9 @@ tools without changing the rest.
 ## Grounding rules (system prompt)
 - Every number must come from a query result in the same conversation.
 - Every definition or methodology statement must cite a retrieved passage.
-- Suppressed values are NULL: exclude them from averages, use `NULLS LAST` when sorting descending, and say when
-  data is missing. (This rule was added after testing found that sorting state averages descending put
-  Maryland, which has no HRRP data, first.)
+- Suppressed values are NULL: exclude them from averages and say when data is missing. Descending sorts put NULLs
+  last automatically (guardrail, Fix 3c); testing found that sorting state averages descending otherwise put
+  Maryland, which has no HRRP data, first.
 
 ## Retrieval
 - **Corpus:** the CMS Hospital Data Dictionary PDF (downloaded by `python -m hpa.download --docs`, split by page)
@@ -65,6 +65,19 @@ tools without changing the rest.
 - **Default backend:** Chroma with its default sentence-embedding model (downloaded on first use).
   **Fallback:** BM25 keyword search, which needs no download and is used automatically if Chroma fails.
 - Top 4 passages per search; each is labelled with a source ID that the answer cites.
+
+## Changes made from evaluation results
+Each change was made in response to failures in an evaluation run (see `eval/results/`), and is general rather
+than tuned to individual questions.
+
+| Fix | Problem seen | Change |
+|---|---|---|
+| 1 | Definition questions answered from model memory, without citations (2/8 correct) | The top 3 retrieved CMS passages are always attached to the question (`PRE_RETRIEVE=1`); the search tool remains for follow-ups |
+| 2 | CMS published no national comparison for mortality measures; "worse than national" questions had gold answer 0 | Coverage check added; the schema context lists the affected measures; views expose death rates; q08 and q26 replaced |
+| 3a | After Fix 1, the model sometimes answered data questions with invented numbers and no query | If an answer contains numbers or SQL but no query has succeeded, the model is sent back once to run one |
+| 3b | Wrong filter values returned nothing, and the model concluded "no data" | Empty or all-NULL results come back with a note telling the model to check its filters and columns |
+| 3c | Descending sorts put NULL (no data) rows first, reported as "highest" | The guardrail adds NULLS LAST to every descending sort |
+| 3d | The Fix 2 coverage note led the model to filter out every mortality row | The note now says to use the score and not filter on the comparison |
 
 ## Known limitations
 - The assistant sees only the latest CMS release; it cannot answer trend questions.

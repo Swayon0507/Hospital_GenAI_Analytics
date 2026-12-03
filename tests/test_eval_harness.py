@@ -46,13 +46,24 @@ def test_wrong_query_is_marked_incorrect(setup):
     assert not harness.evaluate(a, [q])[0].correct
 
 
-def test_null_ranking_pitfall_is_caught(setup):
-    """Ordering DESC without NULLS LAST puts Maryland (no HRRP data) first."""
+def test_null_ranking_pitfall_is_fixed_by_guardrail(setup):
+    """Ordering DESC without NULLS LAST would put Maryland (no HRRP data) first; the guardrail (Fix 3c) adds NULLS LAST."""
     _, _, harness = setup
     q = next(q for q in harness.load_questions() if q["id"] == "q11")
-    buggy = ("SELECT state_code, avg_excess_readmission_ratio FROM bi.v_state_summary "
-             "ORDER BY avg_excess_readmission_ratio DESC LIMIT 5")
-    a = make(setup, lambda _: [[("run_sql", {"query": buggy})], "Top states listed."])
+    sql = ("SELECT state_code, avg_excess_readmission_ratio FROM bi.v_state_summary "
+           "ORDER BY avg_excess_readmission_ratio DESC LIMIT 5")
+    a = make(setup, lambda _: [[("run_sql", {"query": sql})], "Top states listed."])
+    r = harness.evaluate(a, [q])[0]
+    assert "NULLS LAST" in r.assistant_sql
+
+
+def test_wrong_filter_is_still_caught(setup):
+    """A query on the wrong condition still fails, even after the guardrail rewrites it."""
+    _, _, harness = setup
+    q = next(q for q in harness.load_questions() if q["id"] == "q11")
+    wrong = ("SELECT h.state_code FROM dw.fact_readmission f JOIN dw.dim_hospital h USING (hospital_key) "
+             "WHERE f.condition_code = 'PN' GROUP BY 1 ORDER BY avg(f.excess_readmission_ratio) DESC LIMIT 5")
+    a = make(setup, lambda _: [[("run_sql", {"query": wrong})], "Top states listed."])
     assert not harness.evaluate(a, [q])[0].correct
 
 

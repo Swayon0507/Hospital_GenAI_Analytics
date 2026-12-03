@@ -63,6 +63,13 @@ def validate(sql: str, max_rows: int = MAX_ROWS) -> str:
                 f"Table {shown} is not allowed. Use schema-qualified tables from dw or bi, e.g. bi.v_hospital_scorecard."
             )
 
+    # Descending sorts put NULLs last. In PostgreSQL NULLs sort first in DESC order, so a model that
+    # forgets NULLS LAST reports a hospital or state with no data as the "highest". Applied to every
+    # DESC sort (the parser cannot tell an explicit NULLS FIRST from the default).
+    for ordered in tree.find_all(exp.Ordered):
+        if ordered.args.get("desc"):
+            ordered.set("nulls_first", False)
+
     # Bound the result size: add a LIMIT, or lower one that is too high.
     limit = tree.args.get("limit")
     if limit is None:

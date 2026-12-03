@@ -45,3 +45,13 @@ def test_caps_large_limit():
 
 def test_keeps_small_limit():
     assert "LIMIT 5" in validate("SELECT * FROM bi.v_hospital_scorecard LIMIT 5")
+
+
+def test_desc_sorts_put_nulls_last():
+    out = validate("SELECT state_code, avg_mspb_ratio FROM bi.v_state_summary ORDER BY avg_mspb_ratio DESC LIMIT 3")
+    assert "DESC NULLS LAST" in out
+
+
+def test_asc_sorts_unchanged():
+    out = validate("SELECT state_code FROM bi.v_state_summary ORDER BY avg_mspb_ratio LIMIT 3")
+    assert "NULLS" not in out

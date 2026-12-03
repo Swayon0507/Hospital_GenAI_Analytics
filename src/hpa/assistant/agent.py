@@ -27,6 +27,25 @@ MAX_STEPS = 8
 ROWS_TO_MODEL = 50
 PRE_RETRIEVE_K = 3
 
+# Fix 3b: tool feedback when a query returns nothing useful
+EMPTY_RESULT_NOTE = ("The query returned no rows, or only NULL values. Do not conclude that no data exists yet: "
+                     "check that your filter values really occur (for example SELECT DISTINCT on the column), that "
+                     "you used the right column (state_code vs state_name vs region), and that suppressed values "
+                     "(NULL) are excluded.")
+# Fix 3a: one push-back when the model answers with numbers or SQL without a successful query
+NO_QUERY_NUDGE = ("Your answer contains numbers or SQL, but you have not run a successful query in this "
+                  "conversation. Every number about hospitals must come from a run_sql result. If the question "
+                  "needs data, call run_sql now. If it only asks what a measure means, repeat your answer unchanged.")
+
+
+def needs_query_nudge(reply: str, ans: "Answer") -> bool:
+    if any(q.ok for q in ans.queries):
+        return False
+    text = re.sub(r"\[S\d+\]", " ", reply or "")
+    # digits that are part of measure names are not data: PSI 90, PSI_03, MORT_30_HF, H_STAR_RATING, 30-day
+    text = re.sub(r"\b[A-Z][A-Z0-9]*[_ ]\d+(?:_[A-Z0-9_]+)?\b|\b\d+-day\b", " ", text)
+    return bool(re.search(r"\d", text) or re.search(r"\bSELECT\b", text, re.I))
+
 SYSTEM_PROMPT = """You are a hospital performance analyst. You answer questions from hospital \
 administrators about US hospitals using a PostgreSQL warehouse built from public CMS data \
 (readmissions, mortality and safety, patient experience, Medicare spending).
@@ -36,7 +55,7 @@ Rules:
 2. Prefer the flattened bi.* views; join dw.* tables only when a view does not have what you need. \
 Always schema-qualify tables. Use the code values listed below exactly (e.g. condition_code 'HF').
 3. CMS suppresses small values; they are NULL. Exclude NULLs from averages and say when many hospitals lack data. \
-Always add NULLS LAST when you ORDER BY ... DESC, or rows with no data will rank first. \
+Rows with no data are sorted last automatically. \
 Maryland hospitals are exempt from HRRP, so they have no readmission ratios.
 4. When the question asks what a measure means, how it is calculated, or why it matters, call search_cms_docs \
 and cite the sources you use as [S1], [S2] right after the sentence. Do not define a measure without a citation. \
@@ -124,6 +143,8 @@ class Assistant:
             payload = {"columns": list(df.columns), "row_count": len(df),
                        "rows": json.loads(df.head(ROWS_TO_MODEL).to_json(orient="values", date_format="iso")),
                        "truncated": len(df) > ROWS_TO_MODEL}
+            if df.empty or df.isna().all().all():
+                payload["note"] = EMPTY_RESULT_NOTE
             return run, json.dumps(payload, default=str)
         except SQLGuardError as e:
             run.error = f"Rejected by guardrail: {e}"
@@ -167,11 +188,16 @@ class Assistant:
         t0 = time.time()
         ans = Answer(question=question, provider=getattr(self.provider, "name", "?"))
         state = self.provider.start(self.with_context(question, ans), history)
+        nudged = False
         try:
             for step in range(1, MAX_STEPS + 1):
                 ans.steps = step
                 reply, calls = self.provider.step(self.system, state, TOOLS)
                 if not calls:
+                    if not nudged and step < MAX_STEPS and needs_query_nudge(reply, ans):
+                        nudged = True
+                        self.provider.add_user(state, NO_QUERY_NUDGE)
+                        continue
                     ans.text = reply.strip()
                     break
                 results = []

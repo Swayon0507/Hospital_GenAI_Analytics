@@ -51,9 +51,11 @@ def build(eng: Engine) -> str:
                                      ORDER BY 1""")).scalars().all()
         if missing:
             out.append("\nDATA COVERAGE")
-            out.append("  compared_to_national is 'Not Available' for every hospital for these measures in the loaded "
-                       "CMS release, so 'better/worse than national' cannot be answered for them; compare the score "
-                       "instead and say so: " + ", ".join(missing))
+            out.append("  For these measures CMS published no national comparison, so compared_to_national is "
+                       "'Not Available' for every hospital. Their score column IS available: answer with score, and do "
+                       "NOT filter on compared_to_national for them (that removes every row). If asked whether a "
+                       "hospital is better or worse than national on them, say the comparison is not published: "
+                       + ", ".join(missing))
 
         out.append("\nMEASURES (dw.dim_measure: measure_id | family | condition | higher_is_better | name)")
         for row in c.execute(text("""SELECT measure_id, measure_family, coalesce(condition_code, '-'),

@@ -59,6 +59,9 @@ class AnthropicProvider:
         state.append({"role": "user", "content": [
             {"type": "tool_result", "tool_use_id": cid, "content": content} for cid, content in results]})
 
+    def add_user(self, state: list[dict], text: str) -> None:
+        state.append({"role": "user", "content": text})
+
 
 class OpenAIProvider:
     name = "openai"
@@ -78,8 +81,10 @@ class OpenAIProvider:
         if tools:
             kwargs["tools"] = [{"type": "function", "function": {"name": t.name, "description": t.description,
                                                                  "parameters": t.parameters}} for t in tools]
+        if not self.model.startswith(("gpt-5", "o1", "o3", "o4")):
+            kwargs["temperature"] = 0  # GPT-5 / reasoning models reject a temperature setting
         resp = self.client.chat.completions.create(
-            model=self.model, temperature=0, messages=[{"role": "system", "content": system}] + state, **kwargs)
+            model=self.model, messages=[{"role": "system", "content": system}] + state, **kwargs)
         msg = resp.choices[0].message
         state.append(msg.model_dump(exclude_none=True))
         calls = [ToolCall(tc.id, tc.function.name, json.loads(tc.function.arguments or "{}"))
@@ -89,6 +94,9 @@ class OpenAIProvider:
     def add_tool_results(self, state: list[dict], results: list[tuple[str, str]]) -> None:
         for cid, content in results:
             state.append({"role": "tool", "tool_call_id": cid, "content": content})
+
+    def add_user(self, state: list[dict], text: str) -> None:
+        state.append({"role": "user", "content": text})
 
 
 @dataclass
@@ -117,6 +125,9 @@ class ScriptedProvider:
 
     def add_tool_results(self, state, results):
         state.setdefault("results", []).append(results)
+
+    def add_user(self, state, text):
+        state.setdefault("user_messages", []).append(text)
 
 
 def get_provider(name: str | None = None):

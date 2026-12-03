@@ -93,7 +93,7 @@ knowledge/                  notes summarizing CMS documentation (RAG corpus; eac
 powerbi/                    DAX measures, theme and step-by-step build guide
 docs/                       requirements, data model, DQ test plan, assistant design, evaluation plan,
                             user guide, demo script, report and presentation outlines, deployment
-tests/                      39 tests: data quality, SQL guardrail, evaluation harness, LLM adapters, app
+tests/                      46 tests: data quality, SQL guardrail, agent behaviour, evaluation harness, LLM adapters, app
 scripts/make_fixtures.py    synthetic CMS-format test data
 ```
 
@@ -113,7 +113,7 @@ scripts/make_fixtures.py    synthetic CMS-format test data
 
 ## Status and remaining work
 
-Built and tested on synthetic fixtures (39 tests pass; the harness scores the oracle 40/40).
+Built and tested on synthetic fixtures (46 tests pass; the harness scores the oracle 40/40).
 These steps need your machine, your API key or your own judgement:
 
 - [ ] Download real CMS data and rebuild: `python -m hpa.pipeline all --download`. Explain every
