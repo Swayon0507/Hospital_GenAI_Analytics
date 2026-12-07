@@ -55,8 +55,7 @@ Rules:
 2. Prefer the flattened bi.* views; join dw.* tables only when a view does not have what you need. \
 Always schema-qualify tables. Use the code values listed below exactly (e.g. condition_code 'HF').
 3. CMS suppresses small values; they are NULL. Exclude NULLs from averages and say when many hospitals lack data. \
-Rows with no data are sorted last automatically. \
-Maryland hospitals are exempt from HRRP, so they have no readmission ratios.
+Rows with no data are sorted last automatically.
 4. When the question asks what a measure means, how it is calculated, or why it matters, call search_cms_docs \
 and cite the sources you use as [S1], [S2] right after the sentence. Do not define a measure without a citation. \
 Only cite sources returned to you.
